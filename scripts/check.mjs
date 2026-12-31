@@ -5,8 +5,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SITE } from '../site.config.mjs';
+
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
+// Ruta base del sitio (p. ej. "/Saludactiva-" en GitHub Pages; "" en un dominio raíz).
+const BASE_PATH = new URL(SITE.url).pathname.replace(/\/+$/, '');
+const toDist = (pathname) => {
+  let p = decodeURIComponent(pathname);
+  if (BASE_PATH && p.startsWith(BASE_PATH + '/')) p = p.slice(BASE_PATH.length);
+  else if (BASE_PATH && p === BASE_PATH) p = '/';
+  return p;
+};
 
 if (!fs.existsSync(DIST)) {
   console.error('No existe dist/. Ejecuta primero: node build.mjs');
@@ -85,7 +95,7 @@ for (const file of htmlFiles) {
   if (!ogImg) errors.push(`${r}: falta og:image`);
   else {
     try {
-      const p = path.join(DIST, decodeURIComponent(new URL(ogImg).pathname));
+      const p = path.join(DIST, toDist(new URL(ogImg).pathname));
       if (!fs.existsSync(p)) errors.push(`${r}: og:image no existe en dist (${ogImg})`);
     } catch { errors.push(`${r}: og:image no es una URL válida (${ogImg})`); }
   }
@@ -122,19 +132,19 @@ else {
   const host = new URL(locs[0]).origin;
   for (const loc of locs) {
     const u = new URL(loc);
-    let p = decodeURIComponent(u.pathname);
+    let p = toDist(u.pathname);
     if (p.endsWith('/')) p += 'index.html';
     const f = path.join(DIST, p);
     if (!fs.existsSync(f)) errors.push(`sitemap: URL sin archivo → ${loc}`);
   }
   // Todas las páginas indexables deberían estar en el sitemap
-  const inSitemap = new Set(locs.map((l) => { const u = new URL(l); return u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname; }));
+  const inSitemap = new Set(locs.map((l) => { const p = toDist(new URL(l).pathname); return p.endsWith('/') ? p + 'index.html' : p; }));
   for (const f of htmlFiles) {
     const r = rel(f);
     if (r === '404.html' || inSitemap.has('/' + r) || (r === 'index.html' && inSitemap.has('/index.html'))) continue;
     errors.push(`sitemap: falta ${r}`);
   }
-  console.log(`Sitemap: ${locs.length} URLs (host ${host})`);
+  console.log(`Sitemap: ${locs.length} URLs (host ${host}${BASE_PATH})`);
 }
 
 for (const req of ['robots.txt', 'ads.txt', 'site.webmanifest', 'assets/styles.css', 'assets/app.js', 'assets/img/favicon.svg']) {

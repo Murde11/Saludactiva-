@@ -5,8 +5,8 @@
 
 export const SITE = {
   name: 'SaludActiva',
-  domain: 'saludactiva.fit',            // ← cámbialo por tu dominio real (sin https://)
-  url: 'https://saludactiva.fit',       // ← se usa en canonical, sitemap y datos estructurados
+  domain: 'murde11.github.io',          // ← dominio (sin https:// ni ruta)
+  url: 'https://murde11.github.io/Saludactiva-', // ← URL base del sitio (canonical, sitemap, datos estructurados)
   locale: 'es_ES',
   lang: 'es',
   tagline: 'Salud, nutrición y entrenamiento explicados fácil',

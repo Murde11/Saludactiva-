@@ -89,6 +89,7 @@ const siteLd = {
 };
 
 /* ---------------- 4. Renderizar páginas ---------------- */
+const origin = SITE.url.replace(/\/$/, '');
 const pagesIndex = []; // { path, lastmod, changefreq, priority }
 
 function emit(relFile, depth, page, extra = {}) {
@@ -169,11 +170,10 @@ for (const raw of PAGES) {
 {
   T.setRoot(0);
   const p = T.notFoundPage(ctx);
-  write('404.html', T.layout({ ...p, depth: 0, ctx, baseHref: '/' }));
+  write('404.html', T.layout({ ...p, depth: 0, ctx, baseHref: origin + '/' }));
 }
 
 /* ---------------- 5. Archivos técnicos ---------------- */
-const origin = SITE.url.replace(/\/$/, '');
 
 // robots.txt
 write('robots.txt', `# robots.txt de ${SITE.name}
@@ -214,11 +214,11 @@ google.com, ${pubId}, DIRECT, f08c47fec0942fa0
 // site.webmanifest
 write('site.webmanifest', JSON.stringify({
   name: SITE.name, short_name: SITE.name, description: SITE.description,
-  lang: 'es', start_url: '/', display: 'standalone',
+  lang: 'es', start_url: './', scope: './', display: 'standalone',
   background_color: '#f5faf7', theme_color: SITE.themeColor,
   icons: [
-    { src: '/assets/img/logo-192.png', sizes: '192x192', type: 'image/png' },
-    { src: '/assets/img/logo-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+    { src: 'assets/img/logo-192.png', sizes: '192x192', type: 'image/png' },
+    { src: 'assets/img/logo-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
   ],
 }, null, 2) + '\n');
 

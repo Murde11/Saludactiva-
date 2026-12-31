@@ -9,4 +9,4 @@ Allow: /
 User-agent: AdsBot-Google
 Allow: /
 
-Sitemap: https://saludactiva.fit/sitemap.xml
+Sitemap: https://murde11.github.io/Saludactiva-/sitemap.xml
