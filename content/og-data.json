@@ -1,0 +1,104 @@
+{
+  "site": "saludactiva.fit",
+  "default": {
+    "slug": "og-default",
+    "label": "Salud · Nutrición · Entrenamiento",
+    "title": "Salud, nutrición y entrenamiento basados en evidencia",
+    "colors": [
+      "#0f6b4f",
+      "#0a3a2b"
+    ]
+  },
+  "items": [
+    {
+      "slug": "ansiedad-y-ejercicio",
+      "title": "Ejercicio y salud mental: cómo moverte mejora tu ánimo",
+      "label": "Bienestar",
+      "colors": [
+        "#7a55d6",
+        "#33206e"
+      ]
+    },
+    {
+      "slug": "cardio-o-pesas-primero",
+      "title": "¿Cardio o pesas primero? Cómo ordenar tu entrenamiento",
+      "label": "Entrenamiento",
+      "colors": [
+        "#0f7a5c",
+        "#083a2c"
+      ]
+    },
+    {
+      "slug": "como-empezar-a-entrenar-en-casa",
+      "title": "Cómo empezar a entrenar en casa desde cero: guía completa",
+      "label": "Entrenamiento",
+      "colors": [
+        "#0f7a5c",
+        "#083a2c"
+      ]
+    },
+    {
+      "slug": "cuanta-proteina-necesitas-al-dia",
+      "title": "Cuánta proteína necesitas al día según tu peso y objetivos",
+      "label": "Nutrición",
+      "colors": [
+        "#e08a1e",
+        "#8a4a08"
+      ]
+    },
+    {
+      "slug": "deficit-calorico-como-calcularlo",
+      "title": "Déficit calórico: qué es y cómo calcularlo para perder grasa",
+      "label": "Pérdida de peso",
+      "colors": [
+        "#2f6fed",
+        "#142f78"
+      ]
+    },
+    {
+      "slug": "estiramientos-movilidad-diaria",
+      "title": "Movilidad y estiramientos: rutina de 10 minutos al día",
+      "label": "Bienestar",
+      "colors": [
+        "#7a55d6",
+        "#33206e"
+      ]
+    },
+    {
+      "slug": "hidratacion-cuando-entrenas",
+      "title": "Cuánta agua beber al entrenar: guía de hidratación",
+      "label": "Nutrición",
+      "colors": [
+        "#e08a1e",
+        "#8a4a08"
+      ]
+    },
+    {
+      "slug": "higiene-del-sueno",
+      "title": "Higiene del sueño: 10 hábitos para dormir mejor (de verdad)",
+      "label": "Bienestar",
+      "colors": [
+        "#7a55d6",
+        "#33206e"
+      ]
+    },
+    {
+      "slug": "hiit-para-principiantes",
+      "title": "HIIT para principiantes: entrenamiento en 15 minutos",
+      "label": "Pérdida de peso",
+      "colors": [
+        "#2f6fed",
+        "#142f78"
+      ]
+    },
+    {
+      "slug": "rutina-full-body-principiantes",
+      "title": "Rutina full body para principiantes: 3 días a la semana",
+      "label": "Entrenamiento",
+      "colors": [
+        "#0f7a5c",
+        "#083a2c"
+      ]
+    }
+  ]
+}

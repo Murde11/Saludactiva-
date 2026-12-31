@@ -1,0 +1,12 @@
+# robots.txt de SaludActiva
+User-agent: *
+Allow: /
+Disallow: /404.html
+
+User-agent: Mediapartners-Google
+Allow: /
+
+User-agent: AdsBot-Google
+Allow: /
+
+Sitemap: https://saludactiva.fit/sitemap.xml

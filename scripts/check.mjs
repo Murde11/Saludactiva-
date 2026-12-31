@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+// Auditoría técnica del sitio generado (dist/): SEO on-page, enlaces internos,
+// anclas, JSON-LD, imágenes OG y sitemap.  Uso: node scripts/check.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = path.join(ROOT, 'dist');
+
+if (!fs.existsSync(DIST)) {
+  console.error('No existe dist/. Ejecuta primero: node build.mjs');
+  process.exit(1);
+}
+
+function walk(dir) {
+  let out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out = out.concat(walk(p));
+    else out.push(p);
+  }
+  return out;
+}
+
+const files = walk(DIST);
+const htmlFiles = files.filter((f) => f.endsWith('.html'));
+const errors = [];
+const rel = (f) => path.relative(DIST, f).replace(/\\/g, '/');
+const htmlCache = new Map();
+const idCache = new Map();
+
+function getIds(file) {
+  if (!idCache.has(file)) {
+    const html = fs.readFileSync(file, 'utf8');
+    idCache.set(file, new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])));
+  }
+  return idCache.get(file);
+}
+
+const titles = new Map();
+const descs = new Map();
+let linkCount = 0;
+
+for (const file of htmlFiles) {
+  const html = fs.readFileSync(file, 'utf8');
+  htmlCache.set(file, html);
+  const r = rel(file);
+  const is404 = r === '404.html';
+
+  // Title y description
+  const title = (html.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '';
+  const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
+  if (!title) errors.push(`${r}: falta <title>`);
+  if (title.length > 65) errors.push(`${r}: title demasiado largo (${title.length})`);
+  if (!desc) errors.push(`${r}: falta meta description`);
+  else if (desc.length < 110 || desc.length > 165) errors.push(`${r}: meta description con longitud ${desc.length}`);
+  if (!is404) {
+    if (titles.has(title)) errors.push(`${r}: title duplicado con ${titles.get(title)}`);
+    titles.set(title, r);
+    if (descs.has(desc)) errors.push(`${r}: description duplicada con ${descs.get(desc)}`);
+    descs.set(desc, r);
+  }
+
+  // Canonical, lang, robots, h1
+  if (!/<link rel="canonical" href="https:\/\//.test(html)) errors.push(`${r}: falta canonical absoluto`);
+  if (!/<html lang="es">/.test(html)) errors.push(`${r}: falta lang="es"`);
+  const h1s = (html.match(/<h1[\s>]/g) || []).length;
+  if (h1s !== 1) errors.push(`${r}: tiene ${h1s} etiquetas <h1>`);
+  if (is404 && !/name="robots" content="noindex/.test(html)) errors.push(`${r}: la 404 debería llevar noindex`);
+  if (!/<meta name="viewport"/.test(html)) errors.push(`${r}: falta viewport`);
+
+  // JSON-LD
+  for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    try {
+      const parsed = JSON.parse(m[1]);
+      if (!parsed['@context'] || !parsed['@type']) errors.push(`${r}: JSON-LD sin @context o @type`);
+    } catch (e) {
+      errors.push(`${r}: JSON-LD inválido (${e.message})`);
+    }
+  }
+
+  // og:image existe
+  const ogImg = (html.match(/property="og:image" content="([^"]+)"/) || [])[1];
+  if (!ogImg) errors.push(`${r}: falta og:image`);
+  else {
+    try {
+      const p = path.join(DIST, decodeURIComponent(new URL(ogImg).pathname));
+      if (!fs.existsSync(p)) errors.push(`${r}: og:image no existe en dist (${ogImg})`);
+    } catch { errors.push(`${r}: og:image no es una URL válida (${ogImg})`); }
+  }
+
+  // Enlaces internos (se ignora la etiqueta <base> de la página 404)
+  const htmlNoBase = html.replace(/<base[^>]*>/g, '');
+  for (const m of htmlNoBase.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+    const raw = m[1].replace(/&amp;/g, '&');
+    if (/^(https?:|mailto:|tel:|data:|javascript:|\/\/)/i.test(raw)) continue;
+    linkCount++;
+    if (raw.startsWith('/')) { errors.push(`${r}: enlace interno absoluto sin relativizar → ${raw}`); continue; }
+    const [beforeHash, hash] = raw.split('#');
+    const [targetPath] = beforeHash.split('?');
+    let targetFile;
+    if (targetPath === '') targetFile = file;
+    else {
+      targetFile = path.normalize(path.join(path.dirname(file), decodeURIComponent(targetPath)));
+      if (targetPath.endsWith('/')) targetFile = path.join(targetFile, 'index.html');
+      if (!fs.existsSync(targetFile)) { errors.push(`${r}: enlace roto → ${raw}`); continue; }
+    }
+    if (hash && targetFile.endsWith('.html')) {
+      const ids = targetFile === file ? getIds(file) : getIds(targetFile);
+      if (!ids.has(decodeURIComponent(hash))) errors.push(`${r}: ancla inexistente → ${raw}`);
+    }
+  }
+}
+
+// Sitemap
+const sitemapPath = path.join(DIST, 'sitemap.xml');
+if (!fs.existsSync(sitemapPath)) errors.push('Falta sitemap.xml');
+else {
+  const sm = fs.readFileSync(sitemapPath, 'utf8');
+  const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  const host = new URL(locs[0]).origin;
+  for (const loc of locs) {
+    const u = new URL(loc);
+    let p = decodeURIComponent(u.pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const f = path.join(DIST, p);
+    if (!fs.existsSync(f)) errors.push(`sitemap: URL sin archivo → ${loc}`);
+  }
+  // Todas las páginas indexables deberían estar en el sitemap
+  const inSitemap = new Set(locs.map((l) => { const u = new URL(l); return u.pathname.endsWith('/') ? u.pathname + 'index.html' : u.pathname; }));
+  for (const f of htmlFiles) {
+    const r = rel(f);
+    if (r === '404.html' || inSitemap.has('/' + r) || (r === 'index.html' && inSitemap.has('/index.html'))) continue;
+    errors.push(`sitemap: falta ${r}`);
+  }
+  console.log(`Sitemap: ${locs.length} URLs (host ${host})`);
+}
+
+for (const req of ['robots.txt', 'ads.txt', 'site.webmanifest', 'assets/styles.css', 'assets/app.js', 'assets/img/favicon.svg']) {
+  if (!fs.existsSync(path.join(DIST, req))) errors.push(`Falta archivo requerido: ${req}`);
+}
+
+console.log(`Revisadas ${htmlFiles.length} páginas HTML y ${linkCount} enlaces/recursos internos.`);
+if (errors.length) {
+  console.error(`\n❌ ${errors.length} problema(s) encontrado(s):`);
+  for (const e of errors) console.error('   - ' + e);
+  process.exit(1);
+} else {
+  console.log('✅ Sin problemas: títulos, descripciones, canonical, h1, JSON-LD, enlaces, anclas, OG y sitemap correctos.');
+}

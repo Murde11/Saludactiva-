@@ -1,0 +1,14 @@
+{
+  "name": "saludactiva",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sitio estático de salud, nutrición y entrenamiento optimizado para SEO y Google AdSense.",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node serve.mjs",
+    "check": "node scripts/check.mjs",
+    "og": "node scripts/export-og.mjs && python3 scripts/generate_og.py",
+    "all": "node scripts/export-og.mjs && python3 scripts/generate_og.py && node build.mjs && node scripts/check.mjs"
+  }
+}
