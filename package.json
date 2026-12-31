@@ -9,6 +9,7 @@
     "preview": "node serve.mjs",
     "check": "node scripts/check.mjs",
     "og": "node scripts/export-og.mjs && python3 scripts/generate_og.py",
-    "all": "node scripts/export-og.mjs && python3 scripts/generate_og.py && node build.mjs && node scripts/check.mjs"
+    "all": "node scripts/export-og.mjs && python3 scripts/generate_og.py && node build.mjs && node scripts/check.mjs",
+    "test": "node scripts/check.mjs && node scripts/test-diet.mjs"
   }
 }

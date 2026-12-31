@@ -68,3 +68,118 @@ function checkTool() {
 checkData();
 checkTool();
 console.log('Datos de dieta: OK');
+
+// --- Lógica ---
+const { calcTargets, validateInput, buildMenu, formatCOP, formatQty } = await import('../src/diet-calc.mjs');
+const baseInput = { sexo: 'mujer', edad: 35, peso: 70, altura: 165, actividad: 1.375, objetivo: 'mantener', comidas: 4, alimentacion: 'todo' };
+
+// Objetivos (mujer 35 a, 70 kg, 165 cm, 1.375 → TMB 1395,25 → GET 1918,5 → 1920)
+{
+  const t = calcTargets({ ...baseInput });
+  assert.equal(t.kcal, 1920);
+  assert.equal(t.protein, 110); // 70 × 1,6 = 112 → 110 (múltiplo de 5, spec §8)
+  assert.equal(t.fat, 58); // 1920 × 0,27 / 9 = 57,6
+  assert.equal(t.carbs, 240); // (1920 − 440 − 522) / 4 = 239,5 → 240
+  assert.equal(t.floorApplied, false);
+  const p = calcTargets({ ...baseInput, objetivo: 'perder' });
+  assert.equal(p.kcal, 1530); // 1918,5 × 0,80 = 1534,8 → 1530
+  assert.equal(p.protein, 125); // 70 × 1,8 = 126 → 125
+  assert.equal(p.fat, 46);
+  assert.equal(p.carbs, 154);
+  const g = calcTargets({ ...baseInput, objetivo: 'ganar' });
+  assert.equal(g.kcal, 2150); // 1918,5 × 1,12 = 2148,7 → 2150
+  assert.equal(g.protein, 140);
+  assert.equal(g.fat, 65);
+  assert.equal(g.carbs, 251);
+  const floor = calcTargets({ sexo: 'mujer', edad: 60, peso: 50, altura: 150, actividad: 1.2, objetivo: 'perder', comidas: 3, alimentacion: 'todo' });
+  assert.equal(floor.kcal, 1200); // 937,4 → suelo 1.200
+  assert.equal(floor.floorApplied, true);
+  assert.equal(floor.protein, 90);
+  assert.equal(floor.fat, 36);
+  assert.equal(floor.carbs, 129);
+}
+
+// Validación (incluye coma decimal y mensajes de error)
+{
+  const ok = validateInput({ sexo: 'hombre', edad: '30', peso: '70,5', altura: '175', actividad: '1.55', objetivo: 'ganar', comidas: '5', alimentacion: 'vegetariano' });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.value.peso, 70.5);
+  assert.equal(ok.value.comidas, 5);
+  const bad = [
+    [{ ...baseInput, sexo: '' }, 'Selecciona tu sexo.'],
+    [{ ...baseInput, edad: 17 }, 'Introduce una edad entre 18 y 80 años.'],
+    [{ ...baseInput, peso: 39 }, 'Introduce un peso válido entre 40 y 250 kg.'],
+    [{ ...baseInput, altura: 221 }, 'Introduce una altura válida entre 130 y 220 cm.'],
+    [{ ...baseInput, actividad: 1.3 }, 'Selecciona tu nivel de actividad.'],
+    [{ ...baseInput, objetivo: 'x' }, 'Selecciona tu objetivo.'],
+    [{ ...baseInput, comidas: 2 }, 'Selecciona el número de comidas.'],
+    [{ ...baseInput, alimentacion: 'x' }, 'Selecciona tu tipo de alimentación.'],
+  ];
+  for (const [raw, msg] of bad) assert.deepEqual(validateInput(raw), { ok: false, error: msg });
+}
+
+// Formato
+{
+  assert.equal(formatCOP(123456), '$ 123.500');
+  assert.equal(formatCOP(999), '$ 1.000');
+  assert.equal(formatQty(2), '2');
+  assert.equal(formatQty(1.5), '1 ½');
+  assert.equal(formatQty(0.25), '¼');
+  assert.equal(formatQty(1.25), '1 ¼');
+  assert.equal(formatQty(1.75), '1 ¾');
+  const orig = globalThis.Intl;
+  try { globalThis.Intl = undefined; assert.equal(formatCOP(123400), '$ 123.400'); } finally { globalThis.Intl = orig; }
+}
+
+// Menú: estructura, determinismo, preferencias, matriz y extremos
+{
+  const p1 = buildMenu(DIET_DATA, baseInput, 12345);
+  assert.equal(p1.days.length, 7);
+  assert.deepEqual(p1.days.map((d) => d.name), ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']);
+  for (const d of p1.days) {
+    assert.equal(d.meals.length, 4);
+    assert.deepEqual(d.meals.map((m) => m.slot), ['desayuno', 'almuerzo', 'merienda', 'cena']);
+  }
+  assert.deepEqual(p1, buildMenu(DIET_DATA, baseInput, 12345));
+  assert.notDeepEqual(p1.days.map((d) => d.meals.map((m) => m.name)), buildMenu(DIET_DATA, baseInput, 54321).days.map((d) => d.meals.map((m) => m.name)));
+  const byId = new Map(DIET_DATA.foods.map((f) => [f.id, f]));
+  for (const [pref, tag] of [['vegetariano', 'vegetariano'], ['sin-lactosa', 'sin-lactosa']]) {
+    const plan = buildMenu(DIET_DATA, { ...baseInput, alimentacion: pref }, 7);
+    for (const d of plan.days) for (const m of d.meals) for (const it of m.items) {
+      assert.ok(byId.get(it.foodId).tags.includes(tag), `${pref}: ${m.name} incluye ${it.foodId}`);
+    }
+  }
+  const matrix = [];
+  for (const objetivo of ['perder', 'mantener', 'ganar'])
+    for (const alimentacion of ['todo', 'vegetariano', 'sin-lactosa'])
+      for (const comidas of [3, 4, 5])
+        matrix.push({ sexo: 'hombre', edad: 30, peso: 70, altura: 170, actividad: 1.375, objetivo, alimentacion, comidas });
+  for (const input of matrix) {
+    const plan = buildMenu(DIET_DATA, input, 99);
+    assert.ok(Math.abs(plan.avg.kcal - plan.targets.kcal) / plan.targets.kcal <= 0.10, `kcal ${JSON.stringify(input)}: ${plan.avg.kcal} vs ${plan.targets.kcal}`);
+    assert.ok(plan.avg.prot >= 0.90 * plan.targets.protein, `prot ${JSON.stringify(input)}: ${plan.avg.prot} vs ${plan.targets.protein}`);
+    assert.ok(plan.days.every((d) => d.meals.every((m) => m.items.every((it) => it.qty > 0 && Number.isFinite(it.kcal)))));
+  }
+  for (const input of [
+    { sexo: 'mujer', edad: 60, peso: 50, altura: 150, actividad: 1.2, objetivo: 'perder', comidas: 3, alimentacion: 'todo' },
+    { sexo: 'hombre', edad: 18, peso: 120, altura: 195, actividad: 1.9, objetivo: 'ganar', comidas: 3, alimentacion: 'todo' },
+    { sexo: 'hombre', edad: 40, peso: 250, altura: 220, actividad: 1.9, objetivo: 'ganar', comidas: 3, alimentacion: 'todo' },
+    { sexo: 'mujer', edad: 80, peso: 40, altura: 130, actividad: 1.2, objetivo: 'mantener', comidas: 5, alimentacion: 'vegetariano' },
+  ]) {
+    const plan = buildMenu(DIET_DATA, input, 5);
+    assert.equal(plan.days.length, 7);
+    assert.ok(plan.avg.kcal > 0 && plan.avg.prot > 0 && plan.menuCost > 0, JSON.stringify(input));
+  }
+  for (const g of p1.shopping) {
+    assert.ok(['D1', 'Ara', 'ambas'].includes(g.key));
+    assert.equal(g.total, g.items.reduce((s, it) => s + it.cost, 0));
+    for (const it of g.items) {
+      assert.ok(Number.isInteger(it.packs) && it.packs >= 1);
+      assert.equal(it.cost, it.packs * it.packPrice);
+    }
+  }
+  assert.equal(p1.shoppingTotal, p1.shopping.reduce((s, g) => s + g.total, 0));
+  assert.ok(Math.abs(p1.menuCost - p1.days.reduce((s, d) => s + d.totals.cost, 0)) < 1e-6);
+  assert.ok(p1.shoppingTotal >= p1.menuCost - 1e-6, 'comprar paquetes completos cuesta al menos lo consumido');
+}
+console.log('Lógica de dieta: OK');
