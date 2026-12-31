@@ -151,6 +151,40 @@ for (const req of ['robots.txt', 'ads.txt', 'site.webmanifest', 'assets/styles.c
   if (!fs.existsSync(path.join(DIST, req))) errors.push(`Falta archivo requerido: ${req}`);
 }
 
+/* ---------------- Datos del generador de dieta (Colombia) ---------------- */
+{
+  const { DIET_DATA } = await import('../content/diet.mjs');
+  const { foods, meals } = DIET_DATA;
+  if (new Set(foods.map((f) => f.id)).size !== foods.length) errors.push('dieta: ids de alimentos duplicados');
+  if (new Set(meals.map((m) => m.id)).size !== meals.length) errors.push('dieta: ids de platos duplicados');
+  const byId = new Map(foods.map((f) => [f.id, f]));
+  for (const f of foods) {
+    for (const k of ['kcal', 'prot', 'carb', 'fat']) {
+      if (!Number.isFinite(f[k]) || f[k] < 0) errors.push(`dieta: alimento ${f.id} con ${k} inválido`);
+    }
+    for (const k of ['packPrice', 'portionsPerPack', 'qtyStep', 'min', 'max']) {
+      if (!Number.isFinite(f[k]) || f[k] <= 0) errors.push(`dieta: alimento ${f.id} con ${k} <= 0`);
+    }
+    if (!(f.kcal > 0)) errors.push(`dieta: alimento ${f.id} sin calorías`);
+  }
+  for (const m of meals) {
+    if (!Array.isArray(m.items) || !m.items.length) errors.push(`dieta: plato ${m.id} sin ingredientes`);
+    for (const it of m.items || []) {
+      const food = byId.get(it.food);
+      if (!food) errors.push(`dieta: plato ${m.id} referencia alimento inexistente "${it.food}"`);
+      else if (!Number.isFinite(it.qty) || it.qty <= 0) errors.push(`dieta: plato ${m.id} con cantidad inválida`);
+    }
+  }
+  const patterns = { todo: null, vegetariano: 'vegetariano', 'sin-lactosa': 'sin-lactosa' };
+  const coverage = { desayuno: 5, almuerzo: 6, cena: 6, media: 4, merienda: 4 };
+  for (const [pref, tag] of Object.entries(patterns)) {
+    for (const [slot, min] of Object.entries(coverage)) {
+      const count = meals.filter((m) => (m.slots || []).includes(slot) && (m.items || []).length && m.items.every((it) => !tag || (byId.get(it.food)?.tags || []).includes(tag))).length;
+      if (count < min) errors.push(`dieta: cobertura ${pref}/${slot} = ${count} platos (mínimo ${min})`);
+    }
+  }
+}
+
 console.log(`Revisadas ${htmlFiles.length} páginas HTML y ${linkCount} enlaces/recursos internos.`);
 if (errors.length) {
   console.error(`\n❌ ${errors.length} problema(s) encontrado(s):`);
