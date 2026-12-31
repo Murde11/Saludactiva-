@@ -10,9 +10,9 @@ Sitio estático (HTML + CSS + JavaScript, sin dependencias) sobre salud, nutrici
 
 | Bloque | Detalle |
 |---|---|
-| Páginas | Inicio, blog, 4 categorías, 10 artículos, 4 calculadoras, Sobre nosotros, Contacto, Política editorial, Aviso legal, Privacidad, Cookies, Términos y 404 (28 HTML en total) |
+| Páginas | Inicio, blog, 4 categorías, 10 artículos, 5 herramientas (4 calculadoras + generador de dieta), Sobre nosotros, Contacto, Política editorial, Aviso legal, Privacidad, Cookies, Términos y 404 (29 HTML en total) |
 | Contenido | 10 artículos originales en español (950–1.250 palabras cada uno) con tablas, avisos, preguntas frecuentes y enlazado interno |
-| Calculadoras | IMC, calorías diarias (Mifflin-St Jeor), proteína y agua. Funcionan en el navegador, sin registro ni backend |
+| Calculadoras | IMC, calorías diarias (Mifflin-St Jeor), proteína, agua y generador de dieta personalizada económica para Colombia (D1/Ara, precios en COP). Funcionan en el navegador, sin registro ni backend |
 |SEO técnico | Titles y meta descriptions únicos, canonical, Open Graph y Twitter Cards con imágenes PNG 1200×630, datos estructurados JSON-LD (Organization, WebSite, Article, BreadcrumbList, FAQPage, WebApplication, CollectionPage), `sitemap.xml`, `robots.txt`, URLs limpias, HTML semántico, imágenes optimizadas |
 | AdSense | Espacios publicitarios (arriba, en el artículo, al final), `ads.txt`, carga diferida **solo tras aceptar cookies** y Consent Mode v2 |
 | RGPD | Aviso de cookies con Aceptar/Rechazar, política de privacidad, de cookies, aviso legal y términos |
@@ -33,17 +33,21 @@ saludactiva/
 │   ├── articles/*.mjs       ← un archivo por artículo (contenido HTML + metadatos)
 │   ├── categories.mjs       ← categorías del sitio
 │   ├── tools.mjs            ← calculadoras (formulario HTML + texto + FAQ)
+│   ├── diet.mjs             ← alimentos, precios D1/Ara, platos y página del generador de dieta
 │   ├── legal.mjs            ← Sobre nosotros, Política editorial y páginas legales
 │   └── og-data.json         ← datos para generar las imágenes Open Graph
 ├── src/
 │   ├── templates.mjs        ← plantillas HTML (layout, tarjetas, páginas…)
 │   ├── icons.mjs            ← iconos SVG en línea
 │   ├── styles.css           ← hoja de estilos completa (responsive)
-│   └── app.js               ← menú móvil, cookies/AdSense, calculadoras, contacto
+│   ├── app.js               ← menú móvil, cookies/AdSense, calculadoras, contacto
+│   ├── diet-calc.mjs        ← lógica pura del generador de dieta (objetivos, menú, costos)
+│   └── diet.js              ← interfaz del generador de dieta (solo se carga en su página)
 ├── scripts/
 │   ├── export-og.mjs        ← exporta títulos/colores para las imágenes OG
 │   ├── generate_og.py       ← genera PNG Open Graph e iconos (requiere Pillow)
-│   └── check.mjs            ← auditoría SEO/técnica del sitio generado
+│   ├── check.mjs            ← auditoría SEO/técnica del sitio generado
+│   └── test-diet.mjs        ← pruebas de datos y lógica del generador de dieta
 ├── public/                  ← se copia tal cual a dist/ (imágenes, favicon…)
 ├── dist/                    ← ✅ RESULTADO FINAL: esto es lo que se publica
 └── README.md
@@ -271,13 +275,27 @@ Clases útiles dentro de `content`: `.keypoints`, `.callout` (+ `warn`, `danger`
 
 Para las calculadoras, edita `content/tools.mjs` (formulario + texto + FAQ) y la lógica en `CALCS` dentro de `src/app.js`.
 
+### Generador de dieta (Colombia)
+
+La página `herramientas/generador-dieta-personalizada.html` se construye con:
+
+- `content/diet.mjs`: alimentos (`DIET_DATA.foods`), platos (`DIET_DATA.meals`) y definición de la página (`DIET_TOOL`, con formulario, texto SEO y FAQ).
+- `src/diet-calc.mjs`: lógica pura (objetivos, selección de platos, ajuste de raciones, costo y lista de compras).
+- `src/diet.js`: interfaz que pinta el resultado, «Otro menú» e impresión/PDF. Solo se carga en esa página.
+
+**Precios (COP):** son referencias típicas de tiendas D1 y Ara en Colombia, no cotizaciones. Cada alimento tiene `packPrice` (precio del paquete), `portionsPerPack` (porciones comestibles que rinde el paquete), `pack` (texto del empaque) y los macros por porción (`kcal`, `prot`, `carb`, `fat`). Para actualizarlos, cambia `packPrice` y, si cambió el tamaño del paquete, `portionsPerPack`; el costo por porción se calcula como `packPrice / portionsPerPack`. Revisa también `DIET_DATA.updated` y `DIET_TOOL.updated` (fecha que aparece en el pie de impresión).
+
+**Añadir alimentos o platos:** añade un objeto nuevo con un `id` único (el alimento debe existir antes de usarlo en un plato), indica sus `tags` (`vegetariano`, `sin-lactosa`, `vegano`, `sin-gluten`…) y sus `slots` (`desayuno`, `media`, `almuerzo`, `merienda`, `cena`). Mantén la cobertura mínima por patrón y comida que valida `scripts/test-diet.mjs`.
+
+**Comprobar:** `npm test` (incluye `check.mjs` y las pruebas de datos/lógica) y después `node build.mjs`. Los precios y las porciones son editables; si cambias la lógica o los datos, vuelve a ejecutar las pruebas y la auditoría.
+
 ---
 
 ## 9. Cumplimiento legal (RGPD/LSSI) y buenas prácticas
 
 - **Cookies:** el aviso bloquea por defecto analítica y publicidad; solo se activan al pulsar «Aceptar todas». «Rechazar» deja el sitio sin scripts de terceros. La preferencia se guarda en `localStorage` (`sa_consent_v1`) y puede retirarse desde «Preferencias de cookies» del pie (borra la preferencia y recarga la página).
 - **Formulario de contacto:** no envía datos a ningún servidor; abre el cliente de correo del usuario con un `mailto:`. Si algún día quieres un formulario con backend (Formspree, Netlify Forms…), actualiza la política de privacidad.
-- **Calculadoras:** los datos de peso, altura, edad, etc. se calculan en el navegador y no se envían a ninguna parte.
+- **Calculadoras y generador de dieta:** los datos de peso, altura, edad, preferencias, etc. se calculan en el navegador y no se envían a ninguna parte.
 - **Texto legal:** las páginas son plantillas razonables para un sitio informativo español, pero **no son asesoramiento jurídico**. Si ejerces actividad comercial, revisa con un profesional los datos del titular y adapta las cláusulas a tu caso.
 - **Contenido de salud:** mantén el tono prudente, no prometas curas ni resultados garantizados, cita fuentes y no des consejo individual. Si añades suplementos o medicamentos, extrema el rigor y las referencias.
 
