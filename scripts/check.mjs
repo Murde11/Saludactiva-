@@ -147,7 +147,7 @@ else {
   console.log(`Sitemap: ${locs.length} URLs (host ${host}${BASE_PATH})`);
 }
 
-for (const req of ['robots.txt', 'ads.txt', 'site.webmanifest', 'assets/styles.css', 'assets/app.js', 'assets/img/favicon.svg']) {
+for (const req of ['robots.txt', 'ads.txt', 'site.webmanifest', 'assets/styles.css', 'assets/app.js', 'assets/diet.js', 'assets/diet-calc.js', 'assets/img/favicon.svg', 'herramientas/generador-dieta-personalizada.html']) {
   if (!fs.existsSync(path.join(DIST, req))) errors.push(`Falta archivo requerido: ${req}`);
 }
 
@@ -174,6 +174,14 @@ for (const req of ['robots.txt', 'ads.txt', 'site.webmanifest', 'assets/styles.c
       if (!food) errors.push(`dieta: plato ${m.id} referencia alimento inexistente "${it.food}"`);
       else if (!Number.isFinite(it.qty) || it.qty <= 0) errors.push(`dieta: plato ${m.id} con cantidad inválida`);
     }
+  }
+  const dietPage = htmlFiles.find((f) => rel(f) === 'herramientas/generador-dieta-personalizada.html');
+  if (dietPage) {
+    const html = fs.readFileSync(dietPage, 'utf8');
+    if (!html.includes('id="dieta-data"')) errors.push('dieta: la página no incrusta el bloque #dieta-data');
+    if (!/assets\/diet\.js\?v=[a-f0-9]+/.test(html)) errors.push('dieta: la página no carga assets/diet.js con hash');
+    if (!html.includes('data-calc="dieta"')) errors.push('dieta: la página no contiene el formulario data-calc="dieta"');
+    if (!html.includes('id="dieta-resultado"')) errors.push('dieta: la página no contiene #dieta-resultado');
   }
   const patterns = { todo: null, vegetariano: 'vegetariano', 'sin-lactosa': 'sin-lactosa' };
   const coverage = { desayuno: 5, almuerzo: 6, cena: 6, media: 4, merienda: 4 };
