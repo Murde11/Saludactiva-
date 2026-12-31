@@ -1,7 +1,7 @@
 # Generador de dieta personalizada económica para Colombia — diseño
 
 - **Fecha:** 2026-12-31
-- **Estado:** propuesta para aprobación
+- **Estado:** propuesta para aprobación (revisada por builder check; dudas resueltas en el documento)
 - **Proyecto:** SaludActiva — sitio estático (`~/saludactiva`), publicado en GitHub Pages bajo `/Saludactiva-/`
 
 ## 1. Intención y por qué
@@ -58,16 +58,18 @@ Mismo componente visual que las calculadoras actuales (`form.calc[data-calc="die
 | Edad | número | 18–80 años |
 | Peso | número (kg) | 40–250 kg |
 | Altura | número (cm) | 130–220 cm |
-| Nivel de actividad | select con los mismos valores que la calculadora de calorías (1,2 / 1,375 / 1,55 / 1,725) | obligatorio |
+| Nivel de actividad | select con los mismos valores que la calculadora de calorías (1,2 / 1,375 / 1,55 / 1,725 / 1,9) | obligatorio |
 | Objetivo | select: Perder grasa / Mantener peso / Ganar músculo | obligatorio |
 | Comidas al día | select: 3 / 4 / 5 | por defecto 4 |
 | Alimentación | select: Como de todo / Vegetariano / Sin lactosa | por defecto «como de todo» |
 
 Botones: **«Generar mi menú semanal»** (submit) y **«Limpiar»** (reset). Los errores se muestran en `.calc-error` con el mismo patrón actual. Al corregir datos hay que volver a pulsar el botón.
 
+El contenedor del resultado (`.calc-result`) se coloca **fuera** del `<form>` (como hermano suyo, dentro del mismo bloque de `t.form`), para poder ocultar el formulario al imprimir sin ocultar el resultado.
+
 ### 6.2 Resultado (en `.calc-result`, `aria-live="polite"`)
 
-1. **Resumen**: kcal/día objetivo, proteína (g), carbohidratos (g) y grasas (g); costo estimado del día y de la semana (redondeado a 100 COP). Si se aplica el suelo de seguridad calórico, un aviso.
+1. **Resumen**: kcal/día, proteína (g), carbohidratos (g) y grasas (g) **objetivo frente a la media real del menú** (por día); costo estimado del día y de la semana (redondeado a 100 COP). Si se aplica el suelo de seguridad calórico, un aviso.
 2. **Menú de 7 días** (lunes a domingo), cada día con sus comidas: nombre del plato, lista de porciones con cantidad (p. ej. «2 huevos», «1 ½ taza de arroz»), kcal y costo de la comida, y total del día.
 3. **Lista de compras semanal**: por tienda (D1, Ara, «en cualquiera de las dos»), cada alimento con paquetes completos a comprar («2 bolsas de 500 g»), costo estimado por tienda y total. Explicación breve de que se redondea a paquetes completos.
 4. **Botones de resultado**: «Otro menú» (regenera con otra semilla) y «Imprimir / Guardar en PDF» (llama a `window.print()`).
@@ -122,13 +124,13 @@ Requisitos de cobertura: al menos 5 desayunos, 6 almuerzos, 6 cenas y 4 merienda
 Archivo nuevo solo para esta página; `build.mjs` lo copia a `dist/assets/diet.js` con hash de caché y lo carga con `defer` únicamente en la página de la dieta. Lee los datos del `<script type="application/json" id="dieta-data">` que el build incrusta en la página (JSON con `<` escapado como `\u003c`). No depende de `app.js`; registra su propio listener sobre `form[data-calc="dieta"]`.
 
 1. **Cálculo energético** (igual que la calculadora de calorías): TMB = 10·peso + 6,25·altura − 5·edad + (hombre ? +5 : −161); GET = TMB × actividad; objetivo: perder = GET × 0,80, mantener = GET, ganar = GET × 1,12. Suelo de seguridad: 1.200 kcal (mujeres) / 1.500 kcal (hombres); si se aplica, se avisa.
-2. **Macros objetivo**: proteína = peso × 1,8 (perder) / 1,6 (mantener) / 2,0 (ganar) g/kg, redondeada a 5 g; grasa = 27 % de las kcal; carbohidratos = resto.
+2. **Macros objetivo**: proteína = peso × 1,8 (perder) / 1,6 (mantener) / 2,0 (ganar) g/kg, redondeada a 5 g; grasa = 27 % de las kcal; carbohidratos = resto. El menú busca quedar a **±10 % del objetivo de proteína** (ver paso 5); grasas e hidratos son orientativos y se muestran como media real.
 3. **Reparto por comida**:
    - 3 comidas: desayuno 30 %, almuerzo 40 %, cena 30 %.
    - 4: desayuno 27 %, almuerzo 38 %, merienda 10 %, cena 25 %.
    - 5: desayuno 25 %, media mañana 10 %, almuerzo 35 %, merienda 10 %, cena 20 %.
-4. **Selección de platos**: PRNG con semilla (mulberry32); «Otro menú» genera una semilla nueva. Para cada día y comida se elige al azar entre los platos elegibles (slot ∩ preferencia), evitando repetir el mismo plato en los últimos 3 días; si no hay suficientes candidatos, se relaja la restricción. En almuerzo y cena se procura que la fuente principal de proteína no coincida el mismo día.
-5. **Ajuste de raciones**: factor = kcal objetivo de la comida / kcal base del plato; cada cantidad se multiplica por el factor y se cuantiza con `qtyStep`, `min` y `max` del alimento (huevos y unidades enteras de un paso; arroz/pasta/legumbres de 0,25; carnes de 0,5…). Se recalcula todo con las cantidades finales: el día puede quedar a ±5–10 % del objetivo y se muestra el valor real, no el teórico.
+4. **Selección de platos**: PRNG con semilla (mulberry32); «Otro menú» genera una semilla nueva. Para cada día y comida se elige al azar entre los platos elegibles (slot ∩ preferencia), **puntuando por densidad de proteína** (se prefieren los platos que ayudan a cubrir la proteína de la comida) y evitando repetir el mismo plato en los últimos 3 días; si no hay suficientes candidatos, se relaja la restricción. En almuerzo y cena se procura que la fuente principal de proteína no coincida el mismo día.
+5. **Ajuste de raciones**: factor = kcal objetivo de la comida / kcal base del plato; cada cantidad se multiplica por el factor y se cuantiza con `qtyStep`, `min` y `max` del alimento (huevos y unidades enteras de un paso; arroz/pasta/legumbres de 0,25; carnes de 0,5…). Después, pases de corrección sobre el día completo: (a) si las kcal quedan fuera de ±7 % del objetivo, se ajusta la ración del alimento principal del día (arroz, arepa, pan, plátano, aceite o proteína) con los límites relajados, hasta 3 pases; (b) si la proteína queda por debajo del 90 % del objetivo, se refuerza o añade una porción de proteína magra (huevo, pollo, atún, lentejas…) en la comida con más margen. Se recalcula todo con las cantidades finales. Si tras los pases no se alcanza el objetivo (solo en casos extremos), se muestra el valor real y una nota.
 6. **Costos**: costo de la comida = Σ (cantidad / `portionsPerPack`) × `packPrice`; día = suma de comidas; semana = suma de días. La **lista de compras** suma las cantidades de cada alimento en los 7 días, las convierte en paquetes completos (`Math.ceil`, con tolerancia del 5 % para no comprar un paquete extra por una fracción mínima) y calcula el costo de la lista; el resultado muestra el costo del menú y el de la lista (que puede ser algo mayor por el redondeo a paquetes).
 7. **Presentación**: cantidades legibles (fracciones ¼, ½, ¾), nombres de tienda y moneda con `Intl.NumberFormat('es-CO')` y respaldo manual si no existe.
 8. **Errores**: mensajes concretos en `.calc-error`; el resultado anterior se oculta si hay error. Reset limpia error y resultado.
@@ -149,12 +151,12 @@ Archivo nuevo solo para esta página; `build.mjs` lo copia a `dist/assets/diet.j
 
 ## 10. Impresión
 
-`@media print` (solo afecta a esta página cuando el resultado está visible): ocultar cabecera, pie, barra lateral, anuncios, formulario y botones; mostrar el resultado a ancho completo en blanco y negro legible; evitar cortes dentro de un día (`break-inside: avoid`); pie con «Precios de referencia D1/Ara — actualizado el …». «Imprimir / Guardar en PDF» ejecuta `window.print()`; el navegador ofrece guardar como PDF.
+Al imprimir con un resultado visible se imprime **solo el resultado**: resumen, menú de 7 días, lista de compras y avisos, más un pie «Precios de referencia D1/Ara — actualizado el …». `@media print` oculta cabecera, pie, barra lateral, anuncios, hero, texto SEO, FAQ, autor, formulario y botones; el resultado se muestra a ancho completo en blanco y negro legible, sin cortes dentro de un día (`break-inside: avoid`). El contenedor del resultado va fuera del `<form>` (ver §6.1) para que ocultar el formulario no oculte el resultado. «Imprimir / Guardar en PDF» ejecuta `window.print()`; el navegador ofrece guardar como PDF.
 
 ## 11. SEO de la página
 
 - **URL**: `/herramientas/generador-dieta-personalizada.html`.
-- **`<title>`**: «Dieta personalizada económica en Colombia (D1 y Ara) | SaludActiva» (≤ 65 caracteres; el layout no añade la marca si ya la lleva).
+- **`<title>`**: «Dieta personalizada económica en Colombia (D1, Ara) | SaludActiva» (65 caracteres; el layout no añade la marca porque el título completo ya cabe).
 - **`<h1>`**: «Generador de dieta personalizada económica para Colombia».
 - **Meta description**: única, 110–165 caracteres, con «menú semanal», «D1 y Ara», «COP», «gratis».
 - **JSON-LD**: `WebApplication` (HealthApplication, `priceCurrency: COP`, `inLanguage: es-CO`), `FAQPage`, `BreadcrumbList` (Inicio → Herramientas → Generador de dieta personalizada). Breadcrumb visible coherente.
@@ -171,12 +173,12 @@ Archivo nuevo solo para esta página; `build.mjs` lo copia a `dist/assets/diet.j
 
 1. `node build.mjs` y `node scripts/check.mjs` en verde (incluida la validación de datos de dieta).
 2. Pruebas de DOM con linkedom en la carpeta temporal de pruebas existente (`/data/data/com.termux/files/usr/tmp/opencode/sa-test`):
-   - Las combinaciones 3 objetivos × 3 preferencias × 3 números de comidas generan 7 días sin errores.
+   - Matriz de perfiles típicos (pesos 50–120 kg, alturas 150–195 cm, edades 18–65, las 5 actividades, 3 objetivos, 3 preferencias y 3 números de comidas): 7 días sin errores, kcal diarias dentro de ±10 % del objetivo y proteína media ≥ 90 % del objetivo (cuando el patrón elegido permite cubrirla).
+   - Casos extremos (40 kg, 250 kg, 130 cm, 220 cm, 80 años, actividad 1,9): no fallan ni cuelgan; si no se alcanza el objetivo, se muestra el valor real y una nota.
    - «Vegetariano» no incluye alimentos no vegetarianos; «sin lactosa» no incluye lácteos.
-   - Las kcal diarias quedan dentro de ±10 % del objetivo (salvo cuando se aplica el suelo de seguridad) y los macros son coherentes.
    - La lista de compras agrupa por tienda, los totales son positivos y el costo del menú es coherente con la suma de días.
-   - «Otro menú» cambia la selección; los errores de validación se muestran; el botón de imprimir llama a `window.print`.
-3. Comprobación manual en navegador (local): generar, revisar el menú, la lista de compras y la vista previa de impresión.
+   - «Otro menú» cambia la selección; los errores de validación se muestran; el botón de imprimir llama a `window.print`; el resultado se renderiza fuera del formulario.
+3. Comprobación manual en navegador (local): generar, revisar el menú, la lista de compras y la vista previa de impresión (solo el resultado + avisos + pie de precios).
 
 ## 14. Lo que queda a decisión de quien construye
 
