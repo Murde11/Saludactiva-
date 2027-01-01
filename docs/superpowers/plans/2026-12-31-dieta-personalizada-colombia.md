@@ -35,7 +35,7 @@
 
 ---
 
-### Tarea 1: Datos de la dieta y definición de la página (`content/diet.mjs`)
+### Task 1: Datos de la dieta y definición de la página (`content/diet.mjs`)
 
 **Archivos:**
 - Crear: `content/diet.mjs`
@@ -170,7 +170,7 @@ git commit -m "Datos y definición de la página del generador de dieta (Colombi
 
 ---
 
-### Tarea 2: Lógica pura del generador (`src/diet-calc.mjs`)
+### Task 2: Lógica pura del generador (`src/diet-calc.mjs`)
 
 **Archivos:**
 - Crear: `src/diet-calc.mjs`
@@ -358,7 +358,7 @@ git commit -m "Lógica del generador de dieta: objetivos, selección de platos, 
 
 ---
 
-### Tarea 3: Integración en el sitio e interfaz del generador
+### Task 3: Integración en el sitio e interfaz del generador
 
 **Archivos:**
 - Modificar: `src/templates.mjs`, `build.mjs`, `src/styles.css`, `scripts/check.mjs`, `content/diet.mjs` (solo si hace falta ajustar el `form`)
@@ -431,7 +431,7 @@ git commit -m "Página y generador de dieta personalizada para Colombia (D1 y Ar
 
 ---
 
-### Tarea 4: Privacidad, README y verificación final
+### Task 4: Privacidad, README y verificación final
 
 **Archivos:**
 - Modificar: `content/legal.mjs`, `README.md`

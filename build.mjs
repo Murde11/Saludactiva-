@@ -12,6 +12,7 @@ import { SITE, ADS_ENABLED } from './site.config.mjs';
 import * as T from './src/templates.mjs';
 import { CATEGORIES } from './content/categories.mjs';
 import { TOOLS } from './content/tools.mjs';
+import { DIET_TOOL } from './content/diet.mjs';
 import { PAGES, CONTACT_PAGE } from './content/legal.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -45,7 +46,8 @@ for (const a of articles) {
     if (!a[k]) warnings.push(`Artículo "${a.slug}": falta el campo "${k}"`);
   }
 }
-const ctx = { articles, articlesBySlug, tools: TOOLS, categories: CATEGORIES };
+const tools = [...TOOLS, DIET_TOOL];
+const ctx = { articles, articlesBySlug, tools, categories: CATEGORIES };
 
 /* ---------------- 2. Preparar dist y assets ---------------- */
 fs.rmSync(DIST, { recursive: true, force: true });
@@ -70,10 +72,14 @@ copyDir(path.join(__dirname, 'public'), DIST);
 
 const cssBuf = fs.readFileSync(path.join(__dirname, 'src', 'styles.css'));
 const jsBuf = fs.readFileSync(path.join(__dirname, 'src', 'app.js'));
+const dietJsBuf = fs.readFileSync(path.join(__dirname, 'src', 'diet.js'));
+const dietCalcBuf = fs.readFileSync(path.join(__dirname, 'src', 'diet-calc.mjs'));
 write('assets/styles.css', cssBuf);
 write('assets/app.js', jsBuf);
+write('assets/diet.js', dietJsBuf);
+write('assets/diet-calc.js', dietCalcBuf);
 const hash = (b) => crypto.createHash('md5').update(b).digest('hex').slice(0, 8);
-T.setAssets({ css: hash(cssBuf), js: hash(jsBuf) });
+T.setAssets({ css: hash(cssBuf), js: hash(jsBuf), diet: hash(Buffer.concat([dietJsBuf, dietCalcBuf])) });
 
 /* ---------------- 3. Datos estructurados globales ---------------- */
 const orgLd = {
@@ -139,7 +145,7 @@ for (const a of articles) {
 }
 
 // Herramientas
-for (const t of TOOLS) {
+for (const t of tools) {
   T.setRoot(1);
   const p = T.toolPage(t, ctx);
   T.setRoot(1);
@@ -237,7 +243,7 @@ for (const rel of written.filter((f) => f.endsWith('.html'))) {
 
 const htmlCount = written.filter((f) => f.endsWith('.html')).length;
 console.log(`\n✅ ${SITE.name} compilado en dist/`);
-console.log(`   • ${htmlCount} páginas HTML (${articles.length} artículos, ${TOOLS.length} calculadoras, ${CATEGORIES.length} categorías)`);
+console.log(`   • ${htmlCount} páginas HTML (${articles.length} artículos, ${tools.length} herramientas, ${CATEGORIES.length} categorías)`);
 console.log(`   • ${pagesIndex.length} URLs en sitemap.xml`);
 console.log(`   • AdSense: ${ADS_ENABLED ? 'ACTIVADO (' + SITE.adsense.client + ')' : 'sin configurar (se muestran marcadores)'}`);
 if (warnings.length) {

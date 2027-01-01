@@ -5,7 +5,7 @@ import { SITE, ADS_ENABLED } from '../site.config.mjs';
 import { ICONS, icon, logoMark } from './icons.mjs';
 
 let ROOT = './';
-let ASSETS = { css: '', js: '' };
+let ASSETS = { css: '', js: '', diet: '' };
 
 export function setRoot(depth) { ROOT = depth ? '../' : './'; }
 export function setAssets(a) { ASSETS = a; }
@@ -173,6 +173,7 @@ export function layout({
   published = '',
   modified = '',
   baseHref = '',
+  extraScripts = '',
 }) {
   setRoot(depth);
   // Con <base href="/"> los recursos relativos se resuelven desde la raíz del dominio.
@@ -235,7 +236,7 @@ ${body}
   ${footer(ctx)}
   ${cookieBanner()}
   <script src="${ROOT}assets/app.js?v=${ASSETS.js}" defer></script>
-</body>
+${extraScripts}</body>
 </html>
 `;
 }
@@ -306,7 +307,7 @@ export function toolCard(t) {
   <span class="tool-ico">${ICONS[t.icon]}</span>
   <strong>${esc(t.name)}</strong>
   <span>${esc(t.excerpt)}</span>
-  <em>Usar calculadora →</em>
+  <em>${esc(t.cta || 'Usar calculadora →')}</em>
 </a>`;
 }
 
@@ -359,7 +360,7 @@ export function ctaBand() {
 export function sidebarTools(currentSlug, ctx) {
   const links = ctx.tools.map((t) => `<a href="${ROOT}herramientas/${t.slug}.html"${t.slug === currentSlug ? ' aria-current="page"' : ''}>${ICONS[t.icon]}<span>${esc(t.name)}</span></a>`).join('');
   return `<div class="side-card">
-  <h3>Calculadoras gratuitas</h3>
+  <h3>Herramientas gratuitas</h3>
   <div class="side-tools">${links}</div>
   <p class="side-note">Resultados orientativos, sin registro y sin coste.</p>
 </div>`;
@@ -413,9 +414,9 @@ export function homePage(ctx) {
           <li>${icon('check')} Sin marcas ni patrocinios ocultos</li>
         </ul>
       </div>
-      <aside class="hero-panel" aria-label="Calculadoras gratuitas">
-        <h2>Calculadoras gratuitas</h2>
-        <p>Cuatro herramientas para conocerte mejor y empezar con números reales.</p>
+      <aside class="hero-panel" aria-label="Herramientas gratuitas">
+        <h2>Herramientas gratuitas</h2>
+        <p>Herramientas gratuitas para conocerte mejor y empezar con números reales.</p>
         <ul class="panel-list">${panelTools}</ul>
       </aside>
     </div>
@@ -670,6 +671,7 @@ const TOOL_RELATED = {
   'calculadora-calorias': ['deficit-calorico-como-calcularlo', 'cuanta-proteina-necesitas-al-dia', 'rutina-full-body-principiantes'],
   'calculadora-proteina': ['cuanta-proteina-necesitas-al-dia', 'deficit-calorico-como-calcularlo', 'como-empezar-a-entrenar-en-casa'],
   'calculadora-agua': ['hidratacion-cuando-entrenas', 'hiit-para-principiantes', 'cardio-o-pesas-primero'],
+  'generador-dieta-personalizada': ['deficit-calorico-como-calcularlo', 'cuanta-proteina-necesitas-al-dia', 'hidratacion-cuando-entrenas'],
 };
 
 export function toolPage(t, ctx) {
@@ -682,7 +684,7 @@ export function toolPage(t, ctx) {
   <div class="container">${breadcrumbsHtml([{ name: 'Inicio', href: 'index.html' }, { name: 'Calculadoras', href: 'index.html#herramientas' }, { name: t.name }])}</div>
   <header class="tool-hero">
     <div class="container">
-      <p class="eyebrow">Calculadora gratuita</p>
+      <p class="eyebrow">${esc(t.eyebrow || 'Calculadora gratuita')}</p>
       <h1>${esc(t.title)}</h1>
       <p>${esc(t.excerpt)} Sin registro, sin coste y con el resultado al instante.</p>
     </div>
@@ -691,12 +693,13 @@ export function toolPage(t, ctx) {
     <div class="tool-layout">
       <div class="article-main">
         ${t.form}
+        ${t.data ? `<script type="application/json" id="dieta-data">${JSON.stringify(t.data).replace(/</g, '\\u003c')}</script>` : ''}
         <div class="prose">
           ${contentWithIds}
           ${faqBlock(t.faq)}
         </div>
         ${authorBox()}
-        <p class="disclaimer"><strong>Nota:</strong> los resultados de esta calculadora son estimaciones orientativas basadas en fórmulas poblacionales y no constituyen un diagnóstico ni un plan médico. Actualizado el ${fmtDate(t.updated)}.</p>
+        <p class="disclaimer"><strong>Nota:</strong> los resultados de esta herramienta son estimaciones orientativas basadas en fórmulas poblacionales y no constituyen un diagnóstico ni un plan médico. Actualizado el ${fmtDate(t.updated)}.</p>
       </div>
       <aside class="sidebar" aria-label="Barra lateral">
         ${tocCard(toc)}
@@ -713,10 +716,10 @@ export function toolPage(t, ctx) {
       name: t.name, url: absUrl(`/herramientas/${t.slug}.html`), description: t.description,
       applicationCategory: 'HealthApplication', operatingSystem: 'Any',
       browserRequirements: 'Requiere JavaScript',
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+      offers: { '@type': 'Offer', price: '0', priceCurrency: t.priceCurrency || 'EUR' },
       publisher: { '@type': 'Organization', name: SITE.name, url: absUrl('/') },
       dateModified: `${t.updated}T09:00:00+01:00`,
-      inLanguage: 'es-ES',
+      inLanguage: t.lang || 'es-ES',
     },
     breadcrumbLd([{ name: 'Inicio', href: 'index.html' }, { name: 'Calculadoras', href: 'index.html#herramientas' }, { name: t.name, href: `herramientas/${t.slug}.html` }]),
     faqLd(t.faq),
@@ -725,6 +728,7 @@ export function toolPage(t, ctx) {
   return {
     body, activeNav: 'tools', path: `/herramientas/${t.slug}.html`, jsonld: ld,
     title: t.seoTitle, description: t.description,
+    extraScripts: t.script ? `<script type="module" src="${ROOT}assets/${t.script}.js?v=${ASSETS[t.script] || ''}"></script>` : '',
   };
 }
 

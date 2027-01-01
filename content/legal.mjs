@@ -144,7 +144,7 @@ export const PAGES = [
 <ul>
   <li><strong>Datos que nos facilitas voluntariamente:</strong> nombre, correo electrónico y contenido del mensaje cuando nos escribes desde el formulario de contacto o por correo electrónico.</li>
   <li><strong>Datos técnicos de navegación:</strong> dirección IP, tipo de navegador, dispositivo, páginas visitadas y tiempo de permanencia, obtenidos mediante cookies analíticas o publicitarias solo si aceptas su uso.</li>
-  <li><strong>Datos de las calculadoras:</strong> el peso, la altura, la edad y los minutos de ejercicio que introduces se procesan únicamente en tu navegador. No se envían ni se almacenan en nuestros servidores.</li>
+  <li><strong>Datos de las calculadoras y del generador de dieta:</strong> el peso, la altura, la edad, las preferencias y los minutos de ejercicio que introduces se procesan únicamente en tu navegador. No se envían ni se almacenan en nuestros servidores.</li>
 </ul>
 
 <h2>3. Finalidades y bases jurídicas</h2>
