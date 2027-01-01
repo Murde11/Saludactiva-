@@ -27,6 +27,9 @@ const FLOOR = { mujer: 1200, hombre: 1500 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const roundToStep = (v, step) => Number((Math.round(v / step) * step).toFixed(2));
+const ceilToStep = (v, step) => Number((Math.ceil(v / step - 1e-9) * step).toFixed(2));
+// Tope relajado para los ajustes: un paso extra sobre el máximo por comida.
+const relaxedCap = (f) => Number((f.max + f.qtyStep).toFixed(2));
 const toNumber = (v) => {
   if (typeof v === 'number') return v;
   if (typeof v !== 'string') return NaN;
@@ -172,36 +175,49 @@ function pickRecipe(rng, slot, eligible, history, lunchPrimary) {
   return pool[idx];
 }
 
-// Ajusta las calorías del día moviendo primero carbohidratos, luego grasas y por último proteínas.
-function adjustKcal(day, foodMap, targetKcal, maxPasses = 4, minProtein = 0) {
+// Ajusta las calorías del día: si sobran, recorta primero los alimentos con menos
+// proteína por caloría (grasas, dulces, frutas, verduras, carbohidratos y proteínas
+// poco densas) para conservar la mayor proteína posible. Si faltan, añade primero
+// los alimentos poco densos en proteína (carbohidratos y grasas), salvo que la
+// proteína esté por debajo del mínimo indicado. Respeta ese mínimo de proteína.
+function adjustKcal(day, foodMap, targetKcal, maxPasses = 60, minProtein = 0, opts = {}) {
+  const { skipProtein = false } = opts;
   for (let pass = 0; pass < maxPasses; pass++) {
     const diff = targetKcal - day.totals.kcal;
     if (Math.abs(diff) / targetKcal <= 0.04) break;
-    let applied = false;
-    for (const group of ['carbo', 'grasa', 'proteina']) {
-      if (applied) break;
-      const options = [];
-      for (const meal of day.meals) {
-        for (const it of meal.items) {
-          const f = foodMap.get(it.foodId);
-          if (f.group !== group) continue;
-          const cap = Math.max(f.max * 2, 6);
-          if (diff > 0 && it.qty >= cap - 1e-9) continue;
-          if (diff < 0 && it.qty <= f.min + 1e-9) continue;
-          options.push({ it, f, cap, contribution: it.qty * f.kcal });
-        }
+    const options = [];
+    for (const meal of day.meals) {
+      for (const it of meal.items) {
+        const f = foodMap.get(it.foodId);
+        const cap = relaxedCap(f);
+        if (diff > 0 && skipProtein && f.group === 'proteina') continue;
+        if (diff > 0 && it.qty >= cap - 1e-9) continue;
+        if (diff < 0 && it.qty <= f.min + 1e-9) continue;
+        options.push({ it, f, cap, density: f.kcal > 0 ? f.prot / f.kcal : 0 });
       }
-      options.sort((a, b) => (b.contribution - a.contribution) || a.it.foodId.localeCompare(b.it.foodId));
-      for (const { it, f, cap } of options) {
-        const deltaQty = diff / f.kcal;
-        const raw = roundToStep(it.qty + deltaQty, f.qtyStep);
-        const q = diff > 0 ? clamp(raw, f.min, cap) : clamp(raw, f.min, it.qty);
-        if (group === 'proteina' && diff < 0 && day.totals.prot - (it.qty - q) * f.prot < minProtein - 1e-9) continue;
-        if (Math.abs(q - it.qty) > 1e-9) {
-          it.qty = q;
-          applied = true;
-          break;
-        }
+    }
+    if (!options.length) break;
+    const preferProtein = diff > 0 && minProtein > 0 && day.totals.prot < minProtein - 1e-9;
+    const sign = (diff > 0 && preferProtein) ? -1 : 1;
+    options.sort((a, b) => (sign * (a.density - b.density))
+      || (b.it.qty * b.f.kcal - a.it.qty * a.f.kcal)
+      || a.it.foodId.localeCompare(b.it.foodId));
+    let applied = false;
+    for (const { it, f, cap } of options) {
+      const deltaQty = diff / f.kcal;
+      const raw = roundToStep(it.qty + deltaQty, f.qtyStep);
+      let q = diff > 0 ? clamp(raw, f.min, cap) : clamp(raw, f.min, it.qty);
+      if (f.group === 'proteina' && diff < 0 && minProtein > 0) {
+        // No bajar la proteína por debajo del mínimo: recortar solo lo permitido.
+        const maxDrop = day.totals.prot - minProtein;
+        if (maxDrop <= 1e-9) continue;
+        const minQtyForProt = ceilToStep(it.qty - maxDrop / f.prot, f.qtyStep);
+        if (minQtyForProt > q) q = clamp(minQtyForProt, f.min, it.qty);
+      }
+      if (Math.abs(q - it.qty) > 1e-9) {
+        it.qty = q;
+        applied = true;
+        break;
       }
     }
     if (!applied) break;
@@ -220,13 +236,14 @@ function boostProtein(day, foodMap, targetProtein, aim = 0.95, maxPasses = 6) {
       for (const it of meal.items) {
         const f = foodMap.get(it.foodId);
         if (f.group !== 'proteina') continue;
-        const cap = Math.max(f.max * 2, 6);
+        const cap = relaxedCap(f);
         if (it.qty >= cap - 1e-9) continue;
         options.push({ it, f, cap });
       }
     }
     if (!options.length) break;
-    options.sort((a, b) => (b.it.prot - a.it.prot) || a.it.foodId.localeCompare(b.it.foodId));
+    // Primero los alimentos con más proteína por caloría (soya, huevo, lentejas…).
+    options.sort((a, b) => ((b.f.prot / b.f.kcal) - (a.f.prot / a.f.kcal)) || (b.it.prot - a.it.prot) || a.it.foodId.localeCompare(b.it.foodId));
     let applied = false;
     for (const { it, f, cap } of options) {
       const perStep = f.prot * f.qtyStep;
@@ -241,6 +258,46 @@ function boostProtein(day, foodMap, targetProtein, aim = 0.95, maxPasses = 6) {
     }
     if (!applied) break;
     recomputeDay(day, foodMap);
+  }
+}
+
+// Si el menú se pasa del objetivo de proteína (p. ej. perfiles de bajo peso y
+// muchas calorías), reduce las proteínas menos densas hasta acercarlo y repone
+// las calorías con carbohidratos y grasas, sin volver a añadir proteína.
+function capProtein(day, foodMap, targetProtein, targetKcal, maxRatio = 1.08, maxPasses = 40) {
+  const maxProt = targetProtein * maxRatio;
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const excess = day.totals.prot - maxProt;
+    if (excess <= 1e-9) break;
+    const options = [];
+    for (const meal of day.meals) {
+      for (const it of meal.items) {
+        const f = foodMap.get(it.foodId);
+        if (f.group !== 'proteina' || it.qty <= f.min + 1e-9) continue;
+        options.push({ it, f, density: f.kcal > 0 ? f.prot / f.kcal : 0 });
+      }
+    }
+    if (!options.length) break;
+    options.sort((a, b) => (a.density - b.density) || (b.it.qty * b.f.kcal - a.it.qty * a.f.kcal) || a.it.foodId.localeCompare(b.it.foodId));
+    let trimmed = false;
+    for (const { it, f } of options) {
+      const steps = Math.max(1, Math.floor(excess / (f.prot * f.qtyStep) + 1e-9));
+      let q = Math.max(f.min, Number((it.qty - steps * f.qtyStep).toFixed(2)));
+      // Nunca recortar por debajo del 90 % del objetivo de proteína.
+      const floorProt = targetProtein * 0.9;
+      const maxDrop = day.totals.prot - floorProt;
+      if (maxDrop <= 1e-9) break;
+      const minQtyForFloor = ceilToStep(it.qty - maxDrop / f.prot, f.qtyStep);
+      if (minQtyForFloor > q) q = clamp(minQtyForFloor, f.min, it.qty);
+      if (q < it.qty - 1e-9) {
+        it.qty = q;
+        trimmed = true;
+        break;
+      }
+    }
+    if (!trimmed) break;
+    recomputeDay(day, foodMap);
+    adjustKcal(day, foodMap, targetKcal, 40, 0, { skipProtein: true });
   }
 }
 
@@ -297,14 +354,22 @@ export function buildMenu(data, input, seed = 1) {
 
     const dayTargetKcal = targets.kcal;
     const minProtein = 0.9 * targets.protein;
-    adjustKcal(day, foodMap, dayTargetKcal, 4, minProtein);
+    adjustKcal(day, foodMap, dayTargetKcal, 40, minProtein);
     for (let cycle = 0; cycle < 3; cycle++) {
       if (day.totals.prot >= minProtein - 1e-9) break;
       boostProtein(day, foodMap, targets.protein, 0.93, 4);
-      adjustKcal(day, foodMap, dayTargetKcal, 4, minProtein);
+      adjustKcal(day, foodMap, dayTargetKcal, 40, minProtein);
     }
+    // Evita pasarse mucho del objetivo de proteína (objetivo ±10 %).
+    capProtein(day, foodMap, targets.protein, dayTargetKcal, 1.08);
     // Ajuste final de calorías tras reforzar la proteína.
-    adjustKcal(day, foodMap, dayTargetKcal, 3, minProtein);
+    adjustKcal(day, foodMap, dayTargetKcal, 40, minProtein);
+    // Si el objetivo de proteína no cabe sin pasarse más de un 5 % de kcal
+    // (p. ej. perfiles vegetarianos con objetivo alto), se prioriza la energía
+    // y se recorta la proteína lo justo; el resultado muestra la media real.
+    if (day.totals.kcal > dayTargetKcal * 1.05) {
+      adjustKcal(day, foodMap, dayTargetKcal, 40, 0);
+    }
     days.push(day);
   }
 

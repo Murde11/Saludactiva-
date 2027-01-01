@@ -60,6 +60,8 @@ function shoppingHtml(plan, data) {
 function resultHtml(plan, data, input) {
   const t = plan.targets;
   const a = plan.avg;
+  const proteinShort = a.prot < 0.9 * t.protein;
+  const kcalOff = Math.abs(a.kcal - t.kcal) / t.kcal > 0.10;
   const kpis = [
     ['Energía al día', `${round(t.kcal)} kcal`, `media real ${round(a.kcal)} kcal`],
     ['Proteína', `${t.protein} g`, `media real ${round(a.prot)} g`],
@@ -83,6 +85,8 @@ function resultHtml(plan, data, input) {
   </div>
 </div>
 ${t.floorApplied ? `<p class="diet-note">Para tu objetivo, la estimación quedaba por debajo del mínimo de seguridad (1.200 kcal en mujeres, 1.500 kcal en hombres), así que ajustamos el plan a ese mínimo. No es una recomendación para bajar más rápido: si quieres perder grasa, busca acompañamiento profesional.</p>` : ''}
+${kcalOff ? `<p class="diet-note diet-note-warn">Con tus datos, el menú queda en ${round(a.kcal)} kcal al día frente a un objetivo de ${round(t.kcal)} kcal. Puedes ajustar las porciones o consultar a un profesional.</p>` : ''}
+${proteinShort ? `<p class="diet-note diet-note-warn">Con tus datos y el tipo de alimentación elegido no se alcanza el 90 % del objetivo de proteína. El menú prioriza acercarse a tu objetivo de energía y muestra la proteína real (${round(a.prot)} g de ${t.protein} g al día). Si quieres más proteína, puedes elegir «Como de todo» o consultar a un profesional.</p>` : ''}
 <div class="diet-kpis">${kpis}</div>
 <p class="diet-note">Los objetivos de energía y proteína son orientativos. El menú muestra la media real de los 7 días; las grasas y los carbohidratos se muestran como referencia. Los costos son estimaciones con precios de referencia.</p>
 <section class="diet-section" aria-label="Menú de la semana">

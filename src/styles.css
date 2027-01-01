@@ -530,6 +530,7 @@ strong { color: var(--green-950); }
 .diet-kpi strong { display: block; color: #fff; font-size: 1.12rem; margin-top: 3px; line-height: 1.25; }
 .diet-kpi small { display: block; color: #b3d9c8; font-size: .77rem; margin-top: 2px; }
 .calc-result .diet-note { color: #c9e7da; font-size: .85rem; margin: 12px 0 0; line-height: 1.5; }
+.calc-result .diet-note-warn { color: #ffd9a0; font-weight: 600; }
 .calc-result .diet-section, .calc-result .diet-shopping { margin-top: 28px; }
 .calc-result .diet-section h3, .calc-result .diet-shopping h3 { color: #fff; font-size: 1.22rem; margin: 0 0 10px; letter-spacing: -.01em; }
 .calc-result .diet-shopping > p { color: #c9e7da; font-size: .86rem; margin: 0 0 4px; line-height: 1.5; }

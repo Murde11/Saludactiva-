@@ -266,6 +266,6 @@ export const DIET_TOOL = {
     { q: '¿Sirve si tengo diabetes, estoy embarazada o doy lactancia?', a: 'No está pensado para esos casos. El embarazo, la lactancia y las enfermedades que requieren control dietético necesitan un plan individual hecho por un profesional. Consulta con tu médico o nutricionista dietista antes de usar el menú.' },
     { q: '¿Cómo se calculan los precios?', a: 'Son precios de referencia típicos de D1 y Ara en Colombia, en pesos colombianos, y pueden variar según la ciudad y la fecha. La lista de compras redondea a paquetes completos y el costo es una estimación orientativa.' },
     { q: '¿Puedo usar el menú fuera de Colombia?', a: 'Los platos y los precios están pensados para Colombia. Si vives en otro país, puedes usar la estructura y las porciones como referencia, pero tendrás que adaptar los alimentos y los precios a tu tienda local.' },
-    { q: '¿Los menús se repiten?', a: 'Cada vez que pulsas «Otro menú» se genera una combinación distinta con los mismos datos. Aun así, los alimentos y platos son limitados, así que algunas comidas pueden coincidir entre semanas. Puedes editar los platos y los precios en el archivo de datos del sitio.' },
+    { q: '¿Los menús se repiten?', a: 'Cada vez que pulsas «Otro menú» se genera una combinación distinta con los mismos datos. Aun así, los alimentos y platos son limitados, así que algunas comidas pueden coincidir entre semanas. Puedes cambiar los alimentos por otros de precio similar o repetir los platos que más te gusten.' },
   ],
 };

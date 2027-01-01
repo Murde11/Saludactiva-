@@ -170,6 +170,61 @@ const baseInput = { sexo: 'mujer', edad: 35, peso: 70, altura: 165, actividad: 1
     assert.equal(plan.days.length, 7);
     assert.ok(plan.avg.kcal > 0 && plan.avg.prot > 0 && plan.menuCost > 0, JSON.stringify(input));
   }
+  // Matriz ampliada: mujeres y hombres, pesos 50–120 kg, alturas 155–185 cm,
+  // edades 25/45, 3 objetivos, 3 alimentaciones y 3 números de comidas.
+  // Garantías: kcal medias dentro de ±10 % siempre; proteína ≥ 90 % del objetivo
+  // cuando el patrón lo permite (omnívoro y sin lactosa; en vegetariano con
+  // objetivos altos y pocas calorías puede no caber y se muestra el valor real
+  // con una nota). Nunca raciones por encima del tope relajado (máx + un paso).
+  {
+    const byId = new Map(DIET_DATA.foods.map((f) => [f.id, f]));
+    const big = [];
+    for (const sexo of ['mujer', 'hombre'])
+      for (const peso of [50, 120])
+        for (const altura of [155, 185])
+          for (const edad of [25, 45])
+            for (const objetivo of ['perder', 'mantener', 'ganar'])
+              for (const alimentacion of ['todo', 'vegetariano', 'sin-lactosa'])
+                for (const comidas of [3, 4, 5])
+                  big.push({ sexo, edad, peso, altura, actividad: 1.375, objetivo, alimentacion, comidas });
+    big.forEach((input, i) => {
+      const seed = i + 1;
+      const tag = `matriz ampliada ${JSON.stringify(input)} semilla ${seed}`;
+      const plan = buildMenu(DIET_DATA, input, seed);
+      assert.ok(Math.abs(plan.avg.kcal - plan.targets.kcal) / plan.targets.kcal <= 0.10, `kcal ${tag}: ${plan.avg.kcal.toFixed(0)} vs ${plan.targets.kcal}`);
+      assert.ok(plan.avg.prot >= 1.0 * input.peso, `proteína < 1 g/kg ${tag}: ${plan.avg.prot.toFixed(1)} g`);
+      assert.ok(plan.avg.prot <= 1.20 * plan.targets.protein, `proteína excesiva ${tag}: ${plan.avg.prot.toFixed(1)} vs ${plan.targets.protein}`);
+      if (input.alimentacion !== 'vegetariano') {
+        assert.ok(plan.avg.prot >= 0.90 * plan.targets.protein, `proteína ${tag}: ${plan.avg.prot.toFixed(1)} vs ${plan.targets.protein}`);
+      }
+      for (const d of plan.days) for (const m of d.meals) for (const it of m.items) {
+        const f = byId.get(it.foodId);
+        assert.ok(it.qty > 0 && it.qty <= f.max + f.qtyStep + 1e-9, `ración fuera de tope ${tag}: ${it.foodId} ${it.qty}`);
+        assert.ok(Number.isFinite(it.kcal) && it.kcal >= 0 && Number.isFinite(it.cost) && it.cost >= 0, `valores inválidos ${tag}: ${it.foodId}`);
+      }
+    });
+  }
+  // Perfiles vegetarianos de pérdida de grasa con objetivo alto: varias semillas.
+  // El menú debe respetar las kcal (prioridad energía), mantener al menos 1 g/kg de
+  // proteína y no pasarse del objetivo de proteína; el caso asequible (hombre de
+  // 70 kg, 4 comidas) sí debe llegar al 90 %.
+  for (const input of [
+    { sexo: 'mujer', edad: 45, peso: 50, altura: 155, actividad: 1.375, objetivo: 'perder', alimentacion: 'vegetariano', comidas: 4 },
+    { sexo: 'mujer', edad: 25, peso: 70, altura: 155, actividad: 1.375, objetivo: 'perder', alimentacion: 'vegetariano', comidas: 5 },
+    { sexo: 'mujer', edad: 25, peso: 50, altura: 155, actividad: 1.2, objetivo: 'perder', alimentacion: 'vegetariano', comidas: 5 },
+    { sexo: 'hombre', edad: 30, peso: 70, altura: 170, actividad: 1.375, objetivo: 'perder', alimentacion: 'vegetariano', comidas: 4 },
+  ]) {
+    const feasible = input.sexo === 'hombre' && input.comidas === 4;
+    for (let seed = 1; seed <= 10; seed++) {
+      const plan = buildMenu(DIET_DATA, input, seed);
+      const tag = `vegetariano perder ${JSON.stringify(input)} semilla ${seed}`;
+      assert.ok(Math.abs(plan.avg.kcal - plan.targets.kcal) / plan.targets.kcal <= 0.10, `kcal ${tag}: ${plan.avg.kcal.toFixed(0)} vs ${plan.targets.kcal}`);
+      assert.ok(plan.avg.prot >= input.peso, `proteína < 1 g/kg ${tag}: ${plan.avg.prot.toFixed(1)} g`);
+      assert.ok(plan.avg.prot <= 1.20 * plan.targets.protein, `proteína excesiva ${tag}: ${plan.avg.prot.toFixed(1)} vs ${plan.targets.protein}`);
+      if (feasible) assert.ok(plan.avg.prot >= 0.90 * plan.targets.protein, `proteína ${tag}: ${plan.avg.prot.toFixed(1)} vs ${plan.targets.protein}`);
+      assert.ok(plan.days.every((d) => d.meals.every((m) => m.items.every((it) => it.qty > 0 && Number.isFinite(it.kcal) && it.kcal >= 0))));
+    }
+  }
   for (const g of p1.shopping) {
     assert.ok(['D1', 'Ara', 'ambas'].includes(g.key));
     assert.equal(g.total, g.items.reduce((s, it) => s + it.cost, 0));
