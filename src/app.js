@@ -269,6 +269,99 @@
       }
     });
   }
+  /* ---------- Pestañas de nivel en las disciplinas ---------- */
+  (function () {
+    var wrap = $('[data-level-tabs]');
+    if (!wrap) return;
+    var tabs = $$('[data-level-tab]');
+    var panels = $$('[data-level-panel]');
+    if (tabs.length < 2 || !panels.length) return;
+    var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    function panelFor(id) {
+      for (var i = 0; i < panels.length; i++) if (panels[i].getAttribute('data-level-panel') === id) return panels[i];
+      return null;
+    }
+    function activate(id, opts) {
+      opts = opts || {};
+      var found = false;
+      tabs.forEach(function (tab) {
+        var on = tab.getAttribute('data-level-tab') === id;
+        if (on) found = true;
+        tab.classList.toggle('is-active', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.setAttribute('tabindex', on ? '0' : '-1');
+      });
+      if (!found) return false;
+      panels.forEach(function (panel) {
+        var on = panel.getAttribute('data-level-panel') === id;
+        panel.hidden = !on;
+        panel.classList.toggle('is-active', on);
+      });
+      if (opts.updateHash && window.history) {
+        var hash = '#nivel-' + id;
+        if (opts.push && history.pushState) history.pushState(null, '', hash);
+        else if (history.replaceState) history.replaceState(null, '', hash);
+      }
+      if (opts.scroll) scrollToPanel(panelFor(id));
+      return true;
+    }
+    function scrollToPanel(panel, instant) {
+      if (!panel) return;
+      var header = $('.site-header');
+      var offset = (header ? header.getBoundingClientRect().height : 0) + 14;
+      var y = panel.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0) - offset;
+      if (y < 0) y = 0;
+      try { window.scrollTo({ top: y, behavior: reduceMotion || instant ? 'auto' : 'smooth' }); }
+      catch (e) { window.scrollTo(0, y); }
+    }
+    function fromHash() {
+      var m = /^#nivel-(.+)$/.exec(window.location.hash || '');
+      if (!m) return null;
+      return panelFor(m[1]) ? m[1] : null;
+    }
+    try {
+      // Las pestañas son enlaces reales (#nivel-…): sin JS todo el contenido queda visible.
+      var initial = fromHash() || tabs[0].getAttribute('data-level-tab');
+      activate(initial);
+      if (fromHash()) scrollToPanel(panelFor(initial), true);
+      tabs.forEach(function (tab, idx) {
+        tab.addEventListener('click', function (e) {
+          e.preventDefault();
+          activate(tab.getAttribute('data-level-tab'), { updateHash: true });
+          tab.focus();
+        });
+        tab.addEventListener('keydown', function (e) {
+          var key = e.key;
+          var next = null;
+          if (key === 'ArrowRight' || key === 'ArrowDown') next = tabs[(idx + 1) % tabs.length];
+          else if (key === 'ArrowLeft' || key === 'ArrowUp') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+          else if (key === 'Home') next = tabs[0];
+          else if (key === 'End') next = tabs[tabs.length - 1];
+          if (!next) return;
+          e.preventDefault();
+          activate(next.getAttribute('data-level-tab'), { updateHash: true });
+          next.focus();
+        });
+      });
+      // Enlaces internos a un nivel (contenido, barra lateral): activan la pestaña y hacen scroll.
+      document.addEventListener('click', function (e) {
+        var link = e.target && e.target.closest ? e.target.closest('a[href^="#nivel-"]') : null;
+        if (!link || link.hasAttribute('data-level-tab')) return;
+        var m = /^#nivel-(.+)$/.exec(link.getAttribute('href') || '');
+        if (!m || !panelFor(m[1])) return;
+        e.preventDefault();
+        activate(m[1], { updateHash: true, push: true, scroll: true });
+      });
+      window.addEventListener('hashchange', function () {
+        var id = fromHash();
+        if (id) activate(id, { scroll: true });
+      });
+    } catch (e) {
+      // Si algo falla, mostramos todos los paneles (igual que sin JS).
+      panels.forEach(function (panel) { panel.hidden = false; panel.classList.remove('is-active'); });
+    }
+  })();
+
   /* ---------- Movimiento e interfaz (progreso de lectura, revelado al scroll) ---------- */
   (function () {
     var root = document.documentElement;

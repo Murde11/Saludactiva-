@@ -378,6 +378,24 @@ export function sidebarTools(currentSlug, ctx, slugs = null, title = 'Herramient
 </div>`;
 }
 
+function demoteHeadings(html) {
+  // Dentro de una pestaña de nivel, los h2 del contenido pasan a h3 y los h3 a h4.
+  return html
+    .replace(/<h3(\s[^>]*)?>/g, '<h4$1>').replace(/<\/h3>/g, '</h4>')
+    .replace(/<h2(\s[^>]*)?>/g, '<h3$1>').replace(/<\/h2>/g, '</h3>');
+}
+
+function levelsTocCard(d) {
+  const levels = d.levels || [];
+  if (!levels.length) return '';
+  const items = levels.map((l) => `<li><a href="#nivel-${l.id}" data-level-link="${l.id}">${esc(l.name)}</a><span>${esc(l.frequency)} · ${esc(l.duration)}</span></li>`).join('');
+  const faq = d.faq && d.faq.length ? '<li><a href="#preguntas-frecuentes">Preguntas frecuentes</a></li>' : '';
+  return `<nav class="side-card" aria-label="Contenido de la disciplina">
+  <h2>En esta disciplina</h2>
+  <ul class="side-list">${items}${faq}</ul>
+</nav>`;
+}
+
 function tocCard(toc, title = 'En este artículo') {
   if (!toc || toc.length < 2) return '';
   return `<nav class="side-card" aria-label="Contenido del artículo">
@@ -387,12 +405,13 @@ function tocCard(toc, title = 'En este artículo') {
 }
 
 export function disciplineCard(d) {
+  const levels = (d.levels || []).map((l) => l.name).join(' · ');
   return `<a class="tool-card" href="${ROOT}disciplinas/${d.slug}.html">
   <span class="tool-ico">${ICONS[d.icon] || ICONS.dumbbell}</span>
   <strong>${esc(d.name)}</strong>
   <span>${esc(d.short)}</span>
-  <span class="disc-meta">${esc(d.level)} · ${esc(d.frequency)}</span>
-  <em>Ver plan de entrenamiento →</em>
+  <span class="disc-meta">${esc(levels)}</span>
+  <em>Ver planes de entrenamiento →</em>
 </a>`;
 }
 
@@ -466,7 +485,7 @@ export function homePage(ctx) {
       <div class="section-head">
         <div>
           <h2 id="titulo-disciplinas">Entrena por disciplina</h2>
-          <p>Running, calistenia y gimnasio: elige la tuya y sigue un plan cerrado, semana a semana.</p>
+          <p>Running, calistenia y gimnasio: tres niveles por disciplina (principiante, intermedio y avanzado) con un plan cerrado, semana a semana.</p>
         </div>
         <a class="section-link" href="${ROOT}disciplinas.html">Ver todas las disciplinas →</a>
       </div>
@@ -712,13 +731,24 @@ export function disciplinesPage(ctx) {
     <div class="container">
       <p class="eyebrow">Disciplinas</p>
       <h1>Entrena por disciplina</h1>
-      <p>Planes de entrenamiento prácticos para running, calistenia y gimnasio: estructura semanal, tablas de sesiones, progresión y errores que evitar. Elige la tuya y empieza esta semana.</p>
+      <p>Planes de entrenamiento prácticos para running, calistenia y gimnasio, con tres niveles en cada disciplina: principiante, intermedio y avanzado. Elige tu disciplina y tu punto de partida, y empieza esta semana.</p>
     </div>
   </header>
   <section class="section section-tight">
     <div class="container">
       <div class="grid grid-3">
         ${list.map(disciplineCard).join('')}
+      </div>
+      <div class="prose disc-guide">
+        <div class="keypoints">
+          <strong class="title">¿Qué nivel elegir?</strong>
+          <ul>
+            <li><strong>Principiante:</strong> empiezas desde cero o vuelves tras un parón largo.</li>
+            <li><strong>Intermedio:</strong> ya entrenas con regularidad y quieres más volumen y objetivos nuevos.</li>
+            <li><strong>Avanzado:</strong> llevas más de un año entrenando con técnica consolidada y buscas rendimiento.</li>
+          </ul>
+          <p>Ante la duda, empieza por el nivel más suave: cada plan explica cuándo pasar al siguiente.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -729,7 +759,7 @@ export function disciplinesPage(ctx) {
     {
       '@context': 'https://schema.org', '@type': 'CollectionPage',
       name: `Disciplinas de entrenamiento — ${SITE.name}`,
-      description: 'Planes de entrenamiento por disciplina: running, calistenia y gimnasio, con estructura semanal, progresión y consejos prácticos.',
+      description: 'Planes de entrenamiento por disciplina: running, calistenia y gimnasio para principiante, intermedio y avanzado, con tablas, progresión y consejos prácticos.',
       url: absUrl('/disciplinas.html'), inLanguage: 'es-ES',
       isPartOf: { '@type': 'WebSite', name: SITE.name, url: absUrl('/') },
       mainEntity: {
@@ -741,24 +771,44 @@ export function disciplinesPage(ctx) {
   return {
     body, activeNav: 'disciplinas', path: '/disciplinas.html', jsonld: ld,
     title: 'Disciplinas: running, calistenia y gimnasio',
-    description: 'Planes de entrenamiento por disciplina: running para empezar a correr, calistenia en casa y gimnasio full body, con tablas, progresión y errores que evitar.',
+    description: 'Planes de entrenamiento por disciplina: running, calistenia y gimnasio para principiante, intermedio y avanzado, con tablas, progresión y errores que evitar.',
   };
 }
 
 export function disciplinePage(d, ctx) {
-  // La entradilla ya se muestra en la cabecera: la quitamos del cuerpo.
-  let content = d.content.replace(/^\s*<p class="article-lead">[\s\S]*?<\/p>\s*/, '');
+  const levels = d.levels || [];
   const inArticleAd = adSlot('inArticle');
-  if (content.includes('<!--AD-->')) content = content.replace('<!--AD-->', inArticleAd);
-  else if (inArticleAd) content += '\n' + inArticleAd;
-  content = rewriteLinks(content);
-  const { html: contentWithIds, toc } = processHeadings(content);
-  const readMin = readingMinutes(d.content);
+  const allContent = levels.map((l) => l.content || '').join('\n');
+  const readMin = readingMinutes(allContent);
+  const totalWords = wordCount(allContent);
   const crumbs = [{ name: 'Inicio', href: 'index.html' }, { name: 'Disciplinas', href: 'disciplinas.html' }, { name: d.name }];
 
-  const facts = [['Nivel', d.level], ['Frecuencia', d.frequency], ['Duración', d.duration], ['Material', d.material]]
+  const factsFor = (l) => [['Nivel', l.name], ['Frecuencia', l.frequency], ['Duración', l.duration], ['Material', l.material]]
     .filter(([, v]) => v)
     .map(([k, v]) => `<div class="fact"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+
+  const tabs = levels.map((l, i) => `<a class="level-tab" id="tab-${l.id}" href="#nivel-${l.id}" role="tab" aria-controls="nivel-${l.id}" aria-selected="${i === 0 ? 'true' : 'false'}" data-level-tab="${l.id}">
+      <span class="level-tab-step">Nivel ${i + 1}</span>
+      <span class="level-tab-name">${esc(l.name)}</span>
+      <span class="level-tab-desc">${esc(l.tagline)}</span>
+    </a>`).join('');
+
+  const panels = levels.map((l, i) => {
+    // La entradilla ya se muestra en la cabecera: la quitamos del cuerpo.
+    let content = (l.content || '').replace(/^\s*<p class="article-lead">[\s\S]*?<\/p>\s*/, '');
+    if (content.includes('<!--AD-->')) content = content.replace('<!--AD-->', inArticleAd);
+    else if (inArticleAd) content += '\n' + inArticleAd;
+    content = demoteHeadings(rewriteLinks(content));
+    return `<section class="level-panel" id="nivel-${l.id}" role="tabpanel" aria-labelledby="tab-${l.id}" data-level-panel="${l.id}" tabindex="0">
+    <header class="level-head">
+      <p class="eyebrow">Nivel ${i + 1} de ${levels.length}</p>
+      <h2>${esc(l.name)}</h2>
+      <p class="level-tagline">${esc(l.tagline)}</p>
+    </header>
+    <dl class="facts" aria-label="Datos rápidos del plan de ${esc(l.name.toLowerCase())}">${factsFor(l)}</dl>
+    <div class="prose">${content}</div>
+  </section>`;
+  }).join('\n');
 
   const related = (d.related || []).map((s) => ctx.articlesBySlug.get(s)).filter(Boolean);
   const relatedHtml = related.length ? `<section class="related" aria-labelledby="titulo-relacionados">
@@ -768,7 +818,7 @@ export function disciplinePage(d, ctx) {
   const others = (ctx.disciplines || []).filter((x) => x.slug !== d.slug);
   const otherCard = others.length ? `<div class="side-card">
   <h3>Otras disciplinas</h3>
-  <ul class="side-list">${others.map((x) => `<li><a href="${ROOT}disciplinas/${x.slug}.html">${esc(x.name)}</a><span>${esc(x.level)} · ${esc(x.frequency)}</span></li>`).join('')}</ul>
+  <ul class="side-list">${others.map((x) => `<li><a href="${ROOT}disciplinas/${x.slug}.html">${esc(x.name)}</a><span>${esc((x.levels || []).map((l) => l.name).join(' · '))}</span></li>`).join('')}</ul>
 </div>` : '';
 
   const body = `
@@ -785,6 +835,8 @@ export function disciplinePage(d, ctx) {
             <span class="dot" aria-hidden="true"></span>
             <span>${readMin} min de lectura</span>
             <span class="dot" aria-hidden="true"></span>
+            <span>${levels.length} niveles</span>
+            <span class="dot" aria-hidden="true"></span>
             <span>Por ${esc(SITE.author.name)}</span>
           </div>
         </div>
@@ -793,16 +845,20 @@ export function disciplinePage(d, ctx) {
     <div class="container">
       <div class="article-layout">
         <div class="article-main">
-          <dl class="facts" aria-label="Datos rápidos del plan">${facts}</dl>
-          <div class="prose">
-            ${contentWithIds}
-            ${faqBlock(d.faq)}
+          <div class="level-tabs" data-level-tabs>
+            <div class="level-tabs-head">
+              <h2 class="level-tabs-title" id="titulo-niveles">Elige tu nivel</h2>
+              <p class="level-tabs-note">Tres planes según tu punto de partida. Cambia de pestaña cuando quieras.</p>
+            </div>
+            <div class="level-tablist" role="tablist" aria-labelledby="titulo-niveles">${tabs}</div>
           </div>
+          ${panels}
+          ${d.faq && d.faq.length ? `<div class="prose level-faq">${faqBlock(d.faq)}</div>` : ''}
           ${authorBox()}
           ${medicalDisclaimer()}
         </div>
         <aside class="sidebar" aria-label="Barra lateral">
-          ${tocCard(toc, 'En esta disciplina')}
+          ${levelsTocCard(d)}
           ${sidebarTools('', ctx, d.tools, 'Calculadoras útiles')}
           ${relatedCardList(d.related, ctx, 'Guías relacionadas')}
           ${otherCard}
@@ -829,7 +885,7 @@ export function disciplinePage(d, ctx) {
       mainEntityOfPage: { '@type': 'WebPage', '@id': absUrl(`/disciplinas/${d.slug}.html`) },
       articleSection: 'Disciplinas',
       inLanguage: 'es-ES',
-      wordCount: wordCount(d.content),
+      wordCount: totalWords,
       timeRequired: `PT${readMin}M`,
       isPartOf: { '@type': 'WebSite', name: SITE.name, url: absUrl('/') },
     },

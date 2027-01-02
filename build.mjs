@@ -50,8 +50,20 @@ for (const a of articles) {
 const tools = [...TOOLS, DIET_TOOL];
 const toolsBySlug = new Map(tools.map((t) => [t.slug, t]));
 for (const d of DISCIPLINES) {
-  for (const k of ['slug', 'name', 'icon', 'short', 'title', 'seoTitle', 'description', 'excerpt', 'level', 'frequency', 'updated', 'content']) {
+  for (const k of ['slug', 'name', 'icon', 'short', 'title', 'seoTitle', 'description', 'excerpt', 'updated']) {
     if (!d[k]) warnings.push(`Disciplina "${d.slug || '?'}": falta el campo "${k}"`);
+  }
+  if (!Array.isArray(d.levels) || !d.levels.length) {
+    warnings.push(`Disciplina "${d.slug || '?'}": falta al menos un nivel en "levels"`);
+  } else {
+    const seen = new Set();
+    for (const l of d.levels) {
+      for (const k of ['id', 'name', 'tagline', 'frequency', 'duration', 'material', 'content']) {
+        if (!l[k]) warnings.push(`Disciplina "${d.slug || '?'}": nivel "${l.id || '?'}" sin el campo "${k}"`);
+      }
+      if (l.id && seen.has(l.id)) warnings.push(`Disciplina "${d.slug || '?'}": nivel duplicado "${l.id}"`);
+      if (l.id) seen.add(l.id);
+    }
   }
   d.related = (d.related || []).filter((s) => {
     if (!articlesBySlug.has(s)) { warnings.push(`Disciplina "${d.slug}": related inexistente "${s}"`); return false; }

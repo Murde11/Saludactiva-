@@ -359,6 +359,48 @@ strong { color: var(--ink); }
 .fact dt { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .fact dd { margin: 4px 0 0; font-size: .95rem; font-weight: 700; color: var(--ink); line-height: 1.35; }
 
+/* Selector de nivel de una disciplina */
+.disc-guide { margin-top: 26px; }
+.disc-guide .keypoints { margin-bottom: 0; }
+.disc-guide .keypoints p { margin: .7em 0 0; color: var(--ink-soft); }
+.level-tabs { margin: 0 0 24px; }
+.level-tabs-head { margin-bottom: 12px; }
+.level-tabs-title { font-size: 1.08rem; margin: 0 0 2px; }
+.level-tabs-note { margin: 0; color: var(--muted); font-size: .9rem; }
+.level-tablist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.level-tab {
+  display: flex; flex-direction: column; gap: 2px; min-height: 44px;
+  padding: 12px 8px; text-align: center; text-decoration: none;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow); color: var(--ink);
+  transition: transform .25s var(--ease), border-color .2s ease, background .2s ease, box-shadow .25s ease;
+}
+.level-tab:hover { border-color: var(--line-strong); background: var(--card-2); color: var(--ink); transform: translateY(-2px); }
+.level-tab[aria-selected="true"] {
+  background: var(--accent-soft); border-color: var(--accent);
+  box-shadow: 0 14px 30px -20px rgba(217, 203, 184, .55);
+}
+.level-tab-step { font-size: .66rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.level-tab[aria-selected="true"] .level-tab-step { color: var(--accent); }
+.level-tab-name { font-size: .95rem; font-weight: 700; line-height: 1.25; }
+.level-tab-desc { display: none; font-size: .8rem; line-height: 1.35; color: var(--muted); margin-top: 2px; }
+@media (min-width: 640px) {
+  .level-tablist { gap: 12px; }
+  .level-tab { padding: 14px 16px; text-align: left; }
+  .level-tab-desc { display: block; }
+}
+.level-panel { scroll-margin-top: 90px; }
+.level-panel[hidden] { display: none; }
+.level-head { margin: 0 0 18px; }
+.level-head h2 { font-size: clamp(1.5rem, 3.2vw, 1.9rem); letter-spacing: -.02em; margin: 8px 0 4px; }
+.level-tagline { margin: 0; font-size: 1.05rem; color: var(--ink-soft); }
+.level-faq { margin-top: 34px; padding-top: 6px; border-top: 1px solid var(--line); }
+.level-faq > h2 { scroll-margin-top: 90px; }
+@media (prefers-reduced-motion: no-preference) {
+  .level-panel.is-active { animation: level-in .3s var(--ease) both; }
+  @keyframes level-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+}
+
 /* ---------- Franja CTA ---------- */
 .cta-band {
   position: relative; overflow: hidden; border-radius: 26px; padding: 34px 28px;

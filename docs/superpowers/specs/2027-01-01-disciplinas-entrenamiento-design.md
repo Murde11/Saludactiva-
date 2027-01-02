@@ -94,3 +94,28 @@ Cada plan ronda 800–1000 palabras, cuida el tono prudente y enlaza a guías y 
 - `node build.mjs` sin avisos y `npm test` en verde (check.mjs cubre títulos, descripciones, canonical, h1, JSON-LD, enlaces, anclas y sitemap de las páginas nuevas).
 - Harness DOM existente en verde.
 - Comprobar con CDP/Obscura: menú de escritorio sin desbordar en 980–1280 px y menú móvil correcto; capturas de índice, running, calistenia y gimnasio en escritorio y móvil; sin fondos blancos ni desbordamiento horizontal; consola sin errores.
+
+## Revisión: tres planes por nivel (principiante, intermedio y avanzado)
+
+Aprobado por el usuario tras la primera versión («Tres planes por disciplina»). Sustituye el modelo de plan único (`level`, `frequency`, `duration`, `material` y `content` en la raíz) por:
+
+```js
+{
+  slug, name, icon, short, title, seoTitle, description, excerpt, updated,
+  faq: [...], related: [...], tools: [...],
+  levels: [
+    { id: 'principiante', name: 'Principiante', tagline: '…', frequency: '…', duration: '…', material: '…', content: `…` },
+    // intermedio, avanzado
+  ],
+}
+```
+
+- **Tarjetas**: `.disc-meta` muestra los niveles («Principiante · Intermedio · Avanzado») y la llamada pasa a «Ver planes de entrenamiento →». El índice añade una caja «¿Qué nivel elegir?» con `.keypoints`.
+- **Ficha de disciplina**:
+  - Selector de nivel con tres pestañas (`role="tablist"` con enlaces reales `#nivel-<id>`): sin JS las pestañas son anclas y los tres paneles quedan visibles; con JS se activa una pestaña, se ocultan los otros paneles (`hidden`), se actualiza el hash sin recargar y se navega con flechas, Inicio y Fin.
+  - Cada panel es un `section.level-panel[role=tabpanel]` con cabecera `.level-head` (eyebrow «Nivel X de 3», H2 con el nombre del nivel y su entradilla), sus propios `.facts` y su `.prose` con los h2 reclasificados a h3 (y los h3 a h4) para no romper la jerarquía.
+  - La FAQ es común y va fuera de las pestañas; la barra lateral «En esta disciplina» lista los tres niveles (frecuencia y duración) y «Preguntas frecuentes».
+  - Los enlaces internos `#nivel-<id>` (contenido y barra lateral) activan la pestaña y hacen scroll respetando la cabecera fija.
+  - `wordCount` y `timeRequired` del JSON-LD suman los tres planes.
+- **Estilos** (`.level-tabs*`, `.level-tab*`, `.level-panel`, `.level-head`, `.level-tagline`, `.level-faq`): pestañas en rejilla de tres columnas (en móvil solo número de nivel y nombre; desde 640 px muestran la descripción), estado activo en acento arena, panel con animación `level-in` solo con `prefers-reduced-motion: no-preference` y `scroll-margin-top`.
+- **Build**: valida `levels` (al menos uno, campos obligatorios e `id` únicos).
