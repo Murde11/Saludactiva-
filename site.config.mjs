@@ -14,7 +14,7 @@ export const SITE = {
     'Guías prácticas y basadas en evidencia sobre entrenamiento, nutrición, pérdida de peso y bienestar. Calculadoras gratuitas y rutinas para empezar hoy.',
   email: 'hola@saludactiva.fit',
   twitter: '',                          // @tuusuario (opcional)
-  themeColor: '#128a63',
+  themeColor: '#0d0f0e',
   founded: '2026',
   buildDate: '2026-12-31',              // se usa como lastmod del sitemap
 
