@@ -269,4 +269,81 @@
       }
     });
   }
+  /* ---------- Movimiento e interfaz (progreso de lectura, revelado al scroll) ---------- */
+  (function () {
+    var root = document.documentElement;
+    var header = $('.site-header');
+    var progressBar = $('[data-read-progress]');
+    var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    function updateScrollUI() {
+      var y = window.pageYOffset || root.scrollTop || 0;
+      if (header) {
+        if (y > 8) header.classList.add('is-scrolled');
+        else header.classList.remove('is-scrolled');
+      }
+      if (progressBar && !reduceMotion) {
+        var max = root.scrollHeight - window.innerHeight;
+        var p = max > 0 ? y / max : 0;
+        if (p < 0) p = 0;
+        if (p > 1) p = 1;
+        progressBar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+      }
+    }
+    var ticking = false;
+    function requestScrollUI() {
+      if (ticking) return;
+      ticking = true;
+      var raf = window.requestAnimationFrame || function (cb) { return setTimeout(cb, 16); };
+      raf(function () { ticking = false; updateScrollUI(); });
+    }
+    updateScrollUI();
+    window.addEventListener('scroll', requestScrollUI, { passive: true });
+    window.addEventListener('resize', requestScrollUI);
+    /* Revelado de bloques al entrar en pantalla. Solo si hay movimiento permitido
+       y el navegador soporta IntersectionObserver; si algo falla, todo queda visible. */
+    if (reduceMotion || !('IntersectionObserver' in window)) return;
+    var SELECTOR = '.section-head, .card, .featured-card, .cat-tile, .tool-card, .cta-band, .author-box, .keypoints, .faq details, .side-card, .calc, .contact-card, .contact-aside > *, .related .card';
+    var targets;
+    try {
+      targets = $$(SELECTOR).filter(function (el) {
+        if (el.closest('.hero, .calc-result')) return false;
+        var r = el.getBoundingClientRect();
+        return r.top > window.innerHeight * 0.92;
+      });
+      if (!targets.length) return;
+      root.classList.add('reveal-ready');
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          var el = entry.target;
+          observer.unobserve(el);
+          el.classList.add('is-visible');
+          var delay = parseFloat(el.style.getPropertyValue('--reveal-delay')) || 0;
+          setTimeout(function () {
+            el.classList.remove('reveal');
+            el.classList.remove('is-visible');
+            el.style.removeProperty('--reveal-delay');
+          }, 760 + delay);
+        });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+      targets.forEach(function (el) {
+        var idx = 0;
+        var parent = el.parentNode;
+        if (parent && parent.children) {
+          var siblings = Array.prototype.filter.call(parent.children, function (c) { return targets.indexOf(c) !== -1; });
+          idx = Math.max(0, siblings.indexOf(el));
+        }
+        el.style.setProperty('--reveal-delay', (idx % 5) * 60 + 'ms');
+        el.classList.add('reveal');
+        observer.observe(el);
+      });
+    } catch (e) {
+      root.classList.remove('reveal-ready');
+      $$('.reveal').forEach(function (el) {
+        el.classList.remove('reveal');
+        el.classList.remove('is-visible');
+        el.style.removeProperty('--reveal-delay');
+      });
+    }
+  })();
 })();

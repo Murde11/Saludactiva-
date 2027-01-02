@@ -85,6 +85,7 @@ function header(activeNav) {
   const items = NAV.map((n) =>
     `<li><a href="${ROOT}${n.href}"${activeNav === n.key ? ' aria-current="page"' : ''}>${n.label}</a></li>`).join('');
   return `<header class="site-header">
+  <div class="read-progress" aria-hidden="true"><span data-read-progress></span></div>
   <div class="container header-inner">
     <a class="brand" href="${ROOT}index.html" aria-label="${esc(SITE.name)} — Inicio">
       ${logoMark(38)}
