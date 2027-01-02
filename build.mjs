@@ -13,6 +13,7 @@ import * as T from './src/templates.mjs';
 import { CATEGORIES } from './content/categories.mjs';
 import { TOOLS } from './content/tools.mjs';
 import { DIET_TOOL } from './content/diet.mjs';
+import { DISCIPLINES } from './content/disciplines.mjs';
 import { PAGES, CONTACT_PAGE } from './content/legal.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,7 +48,21 @@ for (const a of articles) {
   }
 }
 const tools = [...TOOLS, DIET_TOOL];
-const ctx = { articles, articlesBySlug, tools, categories: CATEGORIES };
+const toolsBySlug = new Map(tools.map((t) => [t.slug, t]));
+for (const d of DISCIPLINES) {
+  for (const k of ['slug', 'name', 'icon', 'short', 'title', 'seoTitle', 'description', 'excerpt', 'level', 'frequency', 'updated', 'content']) {
+    if (!d[k]) warnings.push(`Disciplina "${d.slug || '?'}": falta el campo "${k}"`);
+  }
+  d.related = (d.related || []).filter((s) => {
+    if (!articlesBySlug.has(s)) { warnings.push(`Disciplina "${d.slug}": related inexistente "${s}"`); return false; }
+    return true;
+  });
+  d.tools = (d.tools || []).filter((s) => {
+    if (!toolsBySlug.has(s)) { warnings.push(`Disciplina "${d.slug}": tool inexistente "${s}"`); return false; }
+    return true;
+  });
+}
+const ctx = { articles, articlesBySlug, tools, categories: CATEGORIES, disciplines: DISCIPLINES };
 
 /* ---------------- 2. Preparar dist y assets ---------------- */
 fs.rmSync(DIST, { recursive: true, force: true });
@@ -153,6 +168,20 @@ for (const t of tools) {
   pagesIndex.push({ path: `/herramientas/${t.slug}.html`, lastmod: t.updated, changefreq: 'monthly', priority: '0.8' });
 }
 
+// Disciplinas
+{
+  T.setRoot(0);
+  const p = T.disciplinesPage(ctx);
+  emit('disciplinas.html', 0, p);
+  pagesIndex.push({ path: '/disciplinas.html', lastmod: SITE.buildDate, changefreq: 'weekly', priority: '0.8' });
+}
+for (const d of DISCIPLINES) {
+  T.setRoot(1);
+  const p = T.disciplinePage(d, ctx);
+  T.setRoot(1);
+  write(`disciplinas/${d.slug}.html`, T.layout({ ...p, depth: 1, ctx }));
+  pagesIndex.push({ path: `/disciplinas/${d.slug}.html`, lastmod: d.updated, changefreq: 'monthly', priority: '0.8' });
+}
 // Páginas institucionales y legales
 const tokens = (s = '') => s.replace(/\{\{name\}\}/g, SITE.name).replace(/\{\{email\}\}/g, SITE.email).replace(/\{\{url\}\}/g, SITE.url);
 for (const raw of PAGES) {
@@ -243,7 +272,7 @@ for (const rel of written.filter((f) => f.endsWith('.html'))) {
 
 const htmlCount = written.filter((f) => f.endsWith('.html')).length;
 console.log(`\n✅ ${SITE.name} compilado en dist/`);
-console.log(`   • ${htmlCount} páginas HTML (${articles.length} artículos, ${tools.length} herramientas, ${CATEGORIES.length} categorías)`);
+console.log(`   • ${htmlCount} páginas HTML (${articles.length} artículos, ${tools.length} herramientas, ${CATEGORIES.length} categorías, ${DISCIPLINES.length} disciplinas)`);
 console.log(`   • ${pagesIndex.length} URLs en sitemap.xml`);
 console.log(`   • AdSense: ${ADS_ENABLED ? 'ACTIVADO (' + SITE.adsense.client + ')' : 'sin configurar (se muestran marcadores)'}`);
 if (warnings.length) {

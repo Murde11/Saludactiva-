@@ -92,14 +92,19 @@ strong { color: var(--ink); }
 /* ---------- Cabecera y navegación ---------- */
 .site-header {
   position: sticky; top: 0; z-index: 100;
-  background: rgba(13, 15, 14, .82);
-  backdrop-filter: saturate(140%) blur(12px);
-  -webkit-backdrop-filter: saturate(140%) blur(12px);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
   transition: background .25s ease, box-shadow .25s ease, border-color .25s ease;
 }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .site-header {
+    background: rgba(13, 15, 14, .82);
+    backdrop-filter: saturate(140%) blur(12px);
+    -webkit-backdrop-filter: saturate(140%) blur(12px);
+  }
+  .site-header.is-scrolled { background: rgba(13, 15, 14, .95); }
+}
 .site-header.is-scrolled {
-  background: rgba(13, 15, 14, .95);
   border-bottom-color: var(--line-strong);
   box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .9);
 }
@@ -122,7 +127,7 @@ strong { color: var(--ink); }
 .nav-links a { display: block; padding: 10px 12px; border-radius: 10px; color: var(--ink-soft); font-weight: 600; font-size: .95rem; text-decoration: none; transition: background .2s ease, color .2s ease; }
 .nav-links a:hover { background: var(--accent-soft); color: var(--ink); }
 .nav-links a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
-@media (max-width: 979px) {
+@media (max-width: 1099px) {
   .nav-links {
     position: absolute; left: 12px; right: 12px; top: 76px;
     background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius);
@@ -131,10 +136,10 @@ strong { color: var(--ink); }
   .nav-links.open { display: block; }
   .nav-links a { padding: 12px 14px; font-size: 1rem; }
 }
-@media (min-width: 980px) {
+@media (min-width: 1100px) {
   .nav-toggle { display: none; }
   .nav-links { display: flex; align-items: center; gap: 2px; }
-  .nav-links a { padding: 8px 11px; }
+  .nav-links a { padding: 8px 10px; white-space: nowrap; }
   .nav-links .nav-cta a { background: var(--accent); color: var(--accent-ink); padding: 9px 16px; margin-left: 6px; }
   .nav-links .nav-cta a:hover { background: var(--accent-strong); color: var(--accent-ink); }
 }
@@ -346,6 +351,13 @@ strong { color: var(--ink); }
 .tool-card strong { font-size: 1.08rem; color: var(--ink); }
 .tool-card span { color: var(--muted); font-size: .92rem; }
 .tool-card em { font-style: normal; font-weight: 700; color: var(--accent); font-size: .88rem; margin-top: auto; padding-top: 6px; }
+.tool-card .disc-meta { font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); margin-top: 2px; }
+/* Datos rápidos de una disciplina */
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 26px; max-width: 760px; }
+@media (min-width: 760px) { .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.fact { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px; box-shadow: var(--shadow); }
+.fact dt { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.fact dd { margin: 4px 0 0; font-size: .95rem; font-weight: 700; color: var(--ink); line-height: 1.35; }
 
 /* ---------- Franja CTA ---------- */
 .cta-band {
@@ -529,7 +541,8 @@ strong { color: var(--ink); }
 /* ---------- Footer ---------- */
 .site-footer { margin-top: 30px; background: #0a0c0b; border-top: 1px solid var(--line); color: var(--muted); font-size: .93rem; }
 .footer-top { display: grid; gap: 30px; padding: 50px 0 34px; }
-@media (min-width: 860px) { .footer-top { grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 40px; } }
+@media (min-width: 720px) { .footer-top { grid-template-columns: repeat(3, 1fr); gap: 34px; } }
+@media (min-width: 1120px) { .footer-top { grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr; gap: 30px; } }
 .footer-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 800; font-size: 1.22rem; text-decoration: none; margin-bottom: 12px; }
 .footer-brand:hover { color: var(--ink); }
 .footer-brand small { display: block; color: var(--accent); font-size: .62rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1; margin-top: 2px; }

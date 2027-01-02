@@ -75,6 +75,7 @@ export function adSlot(position) {
 /* ---------------- Navegación ---------------- */
 const NAV = [
   { key: 'inicio', label: 'Inicio', href: 'index.html' },
+  { key: 'disciplinas', label: 'Disciplinas', href: 'disciplinas.html' },
   { key: 'entrenamiento', label: 'Entrenamiento', href: 'categoria/entrenamiento.html' },
   { key: 'nutricion', label: 'Nutrición', href: 'categoria/nutricion.html' },
   { key: 'perdida-de-peso', label: 'Pérdida de peso', href: 'categoria/perdida-de-peso.html' },
@@ -106,6 +107,7 @@ function header(activeNav) {
 
 function footer(ctx) {
   const cats = ctx.categories.map((c) => `<li><a href="${ROOT}categoria/${c.slug}.html">${esc(c.name)}</a></li>`).join('');
+  const discs = (ctx.disciplines || []).map((d) => `<li><a href="${ROOT}disciplinas/${d.slug}.html">${esc(d.name)}</a></li>`).join('');
   const tools = ctx.tools.map((t) => `<li><a href="${ROOT}herramientas/${t.slug}.html">${esc(t.name)}</a></li>`).join('');
   return `<footer class="site-footer">
   <div class="container">
@@ -118,6 +120,13 @@ function footer(ctx) {
         <h2>Categorías</h2>
         <ul>${cats}</ul>
       </nav>
+      ${discs ? `<nav class="footer-col" aria-label="Disciplinas">
+        <h2>Disciplinas</h2>
+        <ul>
+          <li><a href="${ROOT}disciplinas.html">Todas las disciplinas</a></li>
+          ${discs}
+        </ul>
+      </nav>` : ''}
       <nav class="footer-col" aria-label="Herramientas">
         <h2>Calculadoras</h2>
         <ul>${tools}</ul>
@@ -358,21 +367,33 @@ export function ctaBand() {
 </section>`;
 }
 
-export function sidebarTools(currentSlug, ctx) {
-  const links = ctx.tools.map((t) => `<a href="${ROOT}herramientas/${t.slug}.html"${t.slug === currentSlug ? ' aria-current="page"' : ''}>${ICONS[t.icon]}<span>${esc(t.name)}</span></a>`).join('');
+export function sidebarTools(currentSlug, ctx, slugs = null, title = 'Herramientas gratuitas') {
+  const list = Array.isArray(slugs) ? slugs.map((s) => ctx.tools.find((t) => t.slug === s)).filter(Boolean) : ctx.tools;
+  if (!list.length) return '';
+  const links = list.map((t) => `<a href="${ROOT}herramientas/${t.slug}.html"${t.slug === currentSlug ? ' aria-current="page"' : ''}>${ICONS[t.icon]}<span>${esc(t.name)}</span></a>`).join('');
   return `<div class="side-card">
-  <h3>Herramientas gratuitas</h3>
+  <h3>${esc(title)}</h3>
   <div class="side-tools">${links}</div>
   <p class="side-note">Resultados orientativos, sin registro y sin coste.</p>
 </div>`;
 }
 
-function tocCard(toc) {
+function tocCard(toc, title = 'En este artículo') {
   if (!toc || toc.length < 2) return '';
   return `<nav class="side-card" aria-label="Contenido del artículo">
-  <h2>En este artículo</h2>
+  <h2>${esc(title)}</h2>
   <ul class="side-list">${toc.map((t) => `<li><a href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ul>
 </nav>`;
+}
+
+export function disciplineCard(d) {
+  return `<a class="tool-card" href="${ROOT}disciplinas/${d.slug}.html">
+  <span class="tool-ico">${ICONS[d.icon] || ICONS.dumbbell}</span>
+  <strong>${esc(d.name)}</strong>
+  <span>${esc(d.short)}</span>
+  <span class="disc-meta">${esc(d.level)} · ${esc(d.frequency)}</span>
+  <em>Ver plan de entrenamiento →</em>
+</a>`;
 }
 
 function relatedCardList(slugs, ctx, title = 'Sigue leyendo') {
@@ -439,6 +460,21 @@ export function homePage(ctx) {
       </div>
     </div>
   </section>
+
+  ${(ctx.disciplines || []).length ? `<section class="section section-tight" id="disciplinas" aria-labelledby="titulo-disciplinas">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2 id="titulo-disciplinas">Entrena por disciplina</h2>
+          <p>Running, calistenia y gimnasio: elige la tuya y sigue un plan cerrado, semana a semana.</p>
+        </div>
+        <a class="section-link" href="${ROOT}disciplinas.html">Ver todas las disciplinas →</a>
+      </div>
+      <div class="grid grid-3">
+        ${ctx.disciplines.map(disciplineCard).join('')}
+      </div>
+    </div>
+  </section>` : ''}
 
   <section class="section" id="destacados" aria-labelledby="titulo-destacados">
     <div class="container">
@@ -663,6 +699,148 @@ export function articlePage(a, ctx) {
     title: a.seoTitle, description: a.description, ogType: 'article',
     ogImage: `/assets/img/og/${a.slug}.png`,
     published: `${a.published}T09:00:00+01:00`, modified: `${a.updated}T09:00:00+01:00`,
+  };
+}
+
+/* ---------- Disciplinas ---------- */
+export function disciplinesPage(ctx) {
+  const list = ctx.disciplines || [];
+  const crumbs = [{ name: 'Inicio', href: 'index.html' }, { name: 'Disciplinas' }];
+  const body = `
+  <div class="container">${breadcrumbsHtml(crumbs)}</div>
+  <header class="page-hero">
+    <div class="container">
+      <p class="eyebrow">Disciplinas</p>
+      <h1>Entrena por disciplina</h1>
+      <p>Planes de entrenamiento prácticos para running, calistenia y gimnasio: estructura semanal, tablas de sesiones, progresión y errores que evitar. Elige la tuya y empieza esta semana.</p>
+    </div>
+  </header>
+  <section class="section section-tight">
+    <div class="container">
+      <div class="grid grid-3">
+        ${list.map(disciplineCard).join('')}
+      </div>
+    </div>
+  </section>
+  ${ctaBand()}
+  <div class="container">${adSlot('bottom')}</div>`;
+  const ld = [
+    breadcrumbLd([{ name: 'Inicio', href: 'index.html' }, { name: 'Disciplinas', href: 'disciplinas.html' }]),
+    {
+      '@context': 'https://schema.org', '@type': 'CollectionPage',
+      name: `Disciplinas de entrenamiento — ${SITE.name}`,
+      description: 'Planes de entrenamiento por disciplina: running, calistenia y gimnasio, con estructura semanal, progresión y consejos prácticos.',
+      url: absUrl('/disciplinas.html'), inLanguage: 'es-ES',
+      isPartOf: { '@type': 'WebSite', name: SITE.name, url: absUrl('/') },
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: list.map((d, i) => ({ '@type': 'ListItem', position: i + 1, url: absUrl('/disciplinas/' + d.slug + '.html'), name: d.name })),
+      },
+    },
+  ];
+  return {
+    body, activeNav: 'disciplinas', path: '/disciplinas.html', jsonld: ld,
+    title: 'Disciplinas: running, calistenia y gimnasio',
+    description: 'Planes de entrenamiento por disciplina: running para empezar a correr, calistenia en casa y gimnasio full body, con tablas, progresión y errores que evitar.',
+  };
+}
+
+export function disciplinePage(d, ctx) {
+  // La entradilla ya se muestra en la cabecera: la quitamos del cuerpo.
+  let content = d.content.replace(/^\s*<p class="article-lead">[\s\S]*?<\/p>\s*/, '');
+  const inArticleAd = adSlot('inArticle');
+  if (content.includes('<!--AD-->')) content = content.replace('<!--AD-->', inArticleAd);
+  else if (inArticleAd) content += '\n' + inArticleAd;
+  content = rewriteLinks(content);
+  const { html: contentWithIds, toc } = processHeadings(content);
+  const readMin = readingMinutes(d.content);
+  const crumbs = [{ name: 'Inicio', href: 'index.html' }, { name: 'Disciplinas', href: 'disciplinas.html' }, { name: d.name }];
+
+  const facts = [['Nivel', d.level], ['Frecuencia', d.frequency], ['Duración', d.duration], ['Material', d.material]]
+    .filter(([, v]) => v)
+    .map(([k, v]) => `<div class="fact"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+
+  const related = (d.related || []).map((s) => ctx.articlesBySlug.get(s)).filter(Boolean);
+  const relatedHtml = related.length ? `<section class="related" aria-labelledby="titulo-relacionados">
+    <div class="section-head"><div><h2 id="titulo-relacionados">También te puede interesar</h2></div></div>
+    <div class="grid grid-3">${related.map((r) => articleCard(r, 3)).join('')}</div>
+  </section>` : '';
+  const others = (ctx.disciplines || []).filter((x) => x.slug !== d.slug);
+  const otherCard = others.length ? `<div class="side-card">
+  <h3>Otras disciplinas</h3>
+  <ul class="side-list">${others.map((x) => `<li><a href="${ROOT}disciplinas/${x.slug}.html">${esc(x.name)}</a><span>${esc(x.level)} · ${esc(x.frequency)}</span></li>`).join('')}</ul>
+</div>` : '';
+
+  const body = `
+  <div class="container">${breadcrumbsHtml(crumbs)}</div>
+  <article>
+    <header class="article-hero">
+      <div class="container">
+        <div class="article-hero-inner">
+          <a class="chip" href="${ROOT}disciplinas.html">Disciplinas</a>
+          <h1>${esc(d.title)}</h1>
+          <p class="article-lead">${esc(d.excerpt)}</p>
+          <div class="article-meta">
+            <span>Actualizado el ${fmtDate(d.updated)}</span>
+            <span class="dot" aria-hidden="true"></span>
+            <span>${readMin} min de lectura</span>
+            <span class="dot" aria-hidden="true"></span>
+            <span>Por ${esc(SITE.author.name)}</span>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="container">
+      <div class="article-layout">
+        <div class="article-main">
+          <dl class="facts" aria-label="Datos rápidos del plan">${facts}</dl>
+          <div class="prose">
+            ${contentWithIds}
+            ${faqBlock(d.faq)}
+          </div>
+          ${authorBox()}
+          ${medicalDisclaimer()}
+        </div>
+        <aside class="sidebar" aria-label="Barra lateral">
+          ${tocCard(toc, 'En esta disciplina')}
+          ${sidebarTools('', ctx, d.tools, 'Calculadoras útiles')}
+          ${relatedCardList(d.related, ctx, 'Guías relacionadas')}
+          ${otherCard}
+        </aside>
+      </div>
+      ${relatedHtml}
+    </div>
+  </article>
+  <div class="container">${adSlot('bottom')}</div>`;
+
+  const ld = [
+    {
+      '@context': 'https://schema.org', '@type': 'Article',
+      headline: d.title,
+      description: d.description,
+      image: [absUrl('/assets/img/og-default.png')],
+      datePublished: `${d.updated}T09:00:00+01:00`,
+      dateModified: `${d.updated}T09:00:00+01:00`,
+      author: { '@type': 'Organization', name: SITE.author.name, url: absUrl('/sobre-nosotros.html') },
+      publisher: {
+        '@type': 'Organization', name: SITE.name,
+        logo: { '@type': 'ImageObject', url: absUrl('/assets/img/logo-512.png'), width: 512, height: 512 },
+      },
+      mainEntityOfPage: { '@type': 'WebPage', '@id': absUrl(`/disciplinas/${d.slug}.html`) },
+      articleSection: 'Disciplinas',
+      inLanguage: 'es-ES',
+      wordCount: wordCount(d.content),
+      timeRequired: `PT${readMin}M`,
+      isPartOf: { '@type': 'WebSite', name: SITE.name, url: absUrl('/') },
+    },
+    breadcrumbLd([{ name: 'Inicio', href: 'index.html' }, { name: 'Disciplinas', href: 'disciplinas.html' }, { name: d.name, href: `disciplinas/${d.slug}.html` }]),
+    faqLd(d.faq),
+  ].filter(Boolean);
+
+  return {
+    body, activeNav: 'disciplinas', path: `/disciplinas/${d.slug}.html`, jsonld: ld,
+    title: d.seoTitle, description: d.description, ogType: 'article',
+    published: `${d.updated}T09:00:00+01:00`, modified: `${d.updated}T09:00:00+01:00`,
   };
 }
 

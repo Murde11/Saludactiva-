@@ -302,7 +302,7 @@
     /* Revelado de bloques al entrar en pantalla. Solo si hay movimiento permitido
        y el navegador soporta IntersectionObserver; si algo falla, todo queda visible. */
     if (reduceMotion || !('IntersectionObserver' in window)) return;
-    var SELECTOR = '.section-head, .card, .featured-card, .cat-tile, .tool-card, .cta-band, .author-box, .keypoints, .faq details, .side-card, .calc, .contact-card, .contact-aside > *, .related .card';
+    var SELECTOR = '.section-head, .card, .featured-card, .cat-tile, .tool-card, .cta-band, .author-box, .keypoints, .facts, .faq details, .side-card, .calc, .contact-card, .contact-aside > *, .related .card';
     var targets;
     try {
       targets = $$(SELECTOR).filter(function (el) {

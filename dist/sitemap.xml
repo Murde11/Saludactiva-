@@ -127,6 +127,30 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://murde11.github.io/Saludactiva-/disciplinas.html</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://murde11.github.io/Saludactiva-/disciplinas/running.html</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://murde11.github.io/Saludactiva-/disciplinas/calistenia.html</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://murde11.github.io/Saludactiva-/disciplinas/gimnasio.html</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://murde11.github.io/Saludactiva-/sobre-nosotros.html</loc>
     <lastmod>2026-12-15</lastmod>
     <changefreq>yearly</changefreq>
